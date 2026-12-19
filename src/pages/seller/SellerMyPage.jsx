@@ -7,7 +7,7 @@ import { useAuth } from "../../features/auth/useAuth";
 import { useRequireRole } from "../../features/auth/useRequireRole";
 import { getCurrentAccountVerificationApi } from "../../features/seller/accountVerificationApi";
 import { getPendingSellerIncomesApi, getSellerWalletSummaryApi } from "../../features/payment/sellerPaymentApi";
-import { getPartialSettlementAvailableItemsApi } from "../../features/settlement/settlementApi";
+import { getRequestableSettlementItemsApi } from "../../features/settlement/settlementApi";
 
 function formatKRW(value) {
 	return `${new Intl.NumberFormat("ko-KR").format(Number(value) || 0)}원`;
@@ -62,7 +62,7 @@ export default function SellerMyPage() {
 				await Promise.allSettled([
 					getSellerWalletSummaryApi(),
 					getPendingSellerIncomesApi({ page: 0, size: 30 }),
-					getPartialSettlementAvailableItemsApi(),
+					getRequestableSettlementItemsApi(),
 					getCurrentAccountVerificationApi(),
 				]);
 

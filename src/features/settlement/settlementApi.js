@@ -9,7 +9,7 @@ function toNumber(value, fallback = 0) {
   return Number.isFinite(number) ? number : fallback;
 }
 
-function toUiPartialSettlementItem(item) {
+function toUiRequestableSettlementItem(item) {
   return {
     settlementItemId: item?.settlementItemId ?? null,
     escrowId: item?.escrowId ?? null,
@@ -21,16 +21,16 @@ function toUiPartialSettlementItem(item) {
   };
 }
 
-function toUiPartialSettlementExecution(result) {
+function toUiSettlementRequest(result) {
   return {
     settlementId: result?.settlementId ?? null,
     sellerId: result?.sellerId ?? null,
-    settlementType: result?.settlementType ?? "PARTIAL",
     settlementStatus: result?.settlementStatus ?? "PROCESSING",
     settlementItemCount: toNumber(result?.settlementItemCount),
     totalSalesAmount: toNumber(result?.totalSalesAmount),
     feeAmount: toNumber(result?.feeAmount),
     finalSettlementAmount: toNumber(result?.finalSettlementAmount),
+    lastFailureReason: result?.lastFailureReason ?? null,
   };
 }
 
@@ -38,14 +38,13 @@ function toUiSellerSettlement(item) {
   return {
     settlementId: item?.settlementId ?? null,
     sellerId: item?.sellerId ?? null,
-    settlementType: item?.settlementType ?? "MONTHLY",
     settlementYear: toNumber(item?.settlementYear, null),
     settlementMonth: toNumber(item?.settlementMonth, null),
     totalSalesAmount: toNumber(item?.totalSalesAmount),
     feeAmount: toNumber(item?.feeAmount),
     finalSettlementAmount: toNumber(item?.finalSettlementAmount),
     settledAmount: toNumber(item?.settledAmount),
-    settlementStatus: item?.settlementStatus ?? "PENDING",
+    settlementStatus: item?.settlementStatus ?? "PROCESSING",
     settledAt: item?.settledAt ?? null,
     lastFailureReason: item?.lastFailureReason ?? null,
     requestedAt: item?.requestedAt ?? null,
@@ -66,27 +65,24 @@ function toPagedResult(page, mapper) {
   };
 }
 
-async function getPartialSettlementAvailableItemsApi() {
-  const response = await apiClient(
-    "/api/settlements/seller/partial-settlements/available",
-    {
-      method: "GET",
-    }
-  );
+async function getRequestableSettlementItemsApi() {
+  const response = await apiClient("/api/settlements/seller/requestable-items", {
+    method: "GET",
+  });
 
   const items = getApiPayload(response.data);
-  return Array.isArray(items) ? items.map(toUiPartialSettlementItem) : [];
+  return Array.isArray(items) ? items.map(toUiRequestableSettlementItem) : [];
 }
 
-async function executePartialSettlementApi(settlementItemIds) {
-  const response = await apiClient("/api/settlements/seller/partial-settlements", {
+async function requestSettlementApi(settlementItemIds) {
+  const response = await apiClient("/api/settlements/seller/requests", {
     method: "POST",
     body: {
       settlementItemIds,
     },
   });
 
-  return toUiPartialSettlementExecution(getApiPayload(response.data));
+  return toUiSettlementRequest(getApiPayload(response.data));
 }
 
 async function getSellerSettlementsApi(params = {}) {
@@ -99,7 +95,7 @@ async function getSellerSettlementsApi(params = {}) {
 }
 
 export {
-  executePartialSettlementApi,
-  getPartialSettlementAvailableItemsApi,
+  getRequestableSettlementItemsApi,
   getSellerSettlementsApi,
+  requestSettlementApi,
 };
