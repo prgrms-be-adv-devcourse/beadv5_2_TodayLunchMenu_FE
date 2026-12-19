@@ -17,8 +17,8 @@ import {
   getSellerWalletSummaryApi,
 } from "../../features/payment/sellerPaymentApi";
 import {
-  executePartialSettlementApi,
-  getPartialSettlementAvailableItemsApi,
+  requestSettlementApi,
+  getRequestableSettlementItemsApi,
   getSellerSettlementsApi,
 } from "../../features/settlement/settlementApi";
 
@@ -101,11 +101,8 @@ function translateTransactionText(value) {
 }
 
 function getTransactionLabel(transaction) {
-  if (transaction.referenceType === "PARTIAL_SETTLEMENT") {
-    return "\uBD80\uBD84 \uC815\uC0B0";
-  }
-  if (transaction.referenceType === "MONTHLY_SETTLEMENT") {
-    return "\uC6D4 \uC815\uC0B0";
+  if (transaction.referenceType === "SETTLEMENT") {
+    return "정산";
   }
   switch (transaction.type) {
     case "WITHDRAWAL":
@@ -242,8 +239,8 @@ export default function SellerSettlementPage() {
     ] = await Promise.allSettled([
       getSellerWalletSummaryApi(),
       getPendingSellerIncomesApi({ page: 0, size: 50 }),
-      getPartialSettlementAvailableItemsApi(),
-      getSellerSettlementsApi({ type: "MONTHLY", page: 0, size: 20 }),
+      getRequestableSettlementItemsApi(),
+      getSellerSettlementsApi({ page: 0, size: 20 }),
       getSellerTransactionsApi({ page: 0, size: 30 }),
     ]);
 
@@ -390,24 +387,28 @@ export default function SellerSettlementPage() {
 
     try {
       setSubmitState({ loading: true, message: "", error: "" });
-      const result = await executePartialSettlementApi(selectedIds);
-      setSubmitState({
-        loading: false,
-        message: `${result.settlementItemCount}\uAC74, ${formatKRW(
-          result.finalSettlementAmount,
-        )} \uBD80\uBD84 \uC815\uC0B0\uC744 \uC694\uCCAD\uD588\uC2B5\uB2C8\uB2E4.`,
-        error: "",
-      });
+      const result = await requestSettlementApi(selectedIds);
+      const requestedText = `${result.settlementItemCount}\uAC74, ${formatKRW(result.finalSettlementAmount)}`;
+      if (result.settlementStatus === "FAILED") {
+        setSubmitState({
+          loading: false,
+          message: "",
+          error: `${requestedText} \uC815\uC0B0\uC744 \uC811\uC218\uD588\uC9C0\uB9CC \uC9C0\uAE09\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4. \uC815\uC0B0 \uB0B4\uC5ED\uC5D0\uC11C \uC0C1\uD0DC\uB97C \uD655\uC778\uD574 \uC8FC\uC138\uC694.`,
+        });
+      } else {
+        setSubmitState({
+          loading: false,
+          message: `${requestedText} \uC815\uC0B0\uC744 \uC694\uCCAD\uD588\uC2B5\uB2C8\uB2E4.`,
+          error: "",
+        });
+      }
       setSelectedIds([]);
       await loadSettlementData();
     } catch (error) {
       setSubmitState({
         loading: false,
         message: "",
-        error: getErrorMessage(
-          error,
-          "\uBD80\uBD84 \uC815\uC0B0 \uC694\uCCAD\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4.",
-        ),
+        error: getErrorMessage(error, "\uC815\uC0B0 \uC694\uCCAD\uC5D0 \uC2E4\uD328\uD588\uC2B5\uB2C8\uB2E4."),
       });
     }
   };

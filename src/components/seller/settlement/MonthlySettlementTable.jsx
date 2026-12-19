@@ -133,11 +133,6 @@ export default function MonthlySettlementTable({
                   >
                     {statusMeta.label}
                   </span>
-                  <span className="rounded-full bg-purple-100 px-3 py-1 text-xs font-bold text-violet-700">
-                    {item.settlementType === "MONTHLY"
-                      ? "\uC6D4 \uC815\uC0B0"
-                      : "\uBD80\uBD84 \uC815\uC0B0"}
-                  </span>
                 </div>
                 <h3 className="mt-3 text-xl font-bold tracking-tight text-gray-900">
                   {formatSettlementMonth(item.settlementYear, item.settlementMonth)}
