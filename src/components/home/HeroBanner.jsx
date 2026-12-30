@@ -60,7 +60,7 @@ function PromoFreeShipping() {
             배송 혜택
           </p>
           <h2 className="mt-1 text-xl font-bold text-gray-900 sm:text-2xl">
-            3만원 이상 구매 시
+            모든 상품
             <br />
             무료배송
           </h2>
