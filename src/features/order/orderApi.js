@@ -152,6 +152,7 @@ async function cancelOrderApi(orderId, { items, requesterType = "BUYER" }) {
   return {
     orderId: payload?.orderId,
     refundedAmount: payload?.refundedAmount ?? 0,
+    refundStatus: payload?.refundStatus ?? null,
     canceledItemCount: payload?.canceledItemCount ?? 0,
     returnRequestedItemCount: payload?.returnRequestedItemCount ?? 0,
     processedAt: payload?.processedAt ?? null,

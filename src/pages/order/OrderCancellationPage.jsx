@@ -37,6 +37,9 @@ function getItemActionability(status) {
   if (upper === "COMPLETED") {
     return { type: "NONE", label: "구매 확정", canSelect: false };
   }
+  if (upper === "CANCEL_PROCESSING") {
+    return { type: "NONE", label: "취소 처리 중", canSelect: false };
+  }
   if (upper === "CANCELED") {
     return { type: "NONE", label: "이미 취소됨", canSelect: false };
   }
@@ -201,15 +204,24 @@ export default function OrderCancellationPage() {
       const canceledCount = result?.canceledItemCount ?? 0;
       const returnCount = result?.returnRequestedItemCount ?? 0;
       const refunded = result?.refundedAmount ?? 0;
+      const isRefundProcessing = result?.refundStatus === "PROCESSING";
+      const isRefundFailed = result?.refundStatus === "FAILED";
       const parts = [];
       if (canceledCount > 0) parts.push(`${canceledCount}건 취소`);
       if (returnCount > 0) parts.push(`${returnCount}건 반품 신청`);
-      const title = parts.length > 0 ? `${parts.join(", ")} 완료` : "신청이 완료되었습니다";
-      const message = canceledCount > 0 && Number(refunded) > 0
-        ? `환불 예정 금액 ${formatPrice(refunded)}원`
-        : returnCount > 0
-          ? "반품 수령 후 환불이 진행됩니다."
-          : "";
+      const title = parts.length > 0
+        ? `${parts.join(", ")} ${isRefundProcessing ? "접수" : "완료"}`
+        : "신청이 완료되었습니다";
+      let message = "";
+      if (isRefundProcessing) {
+        message = "환불을 처리하고 있습니다. 완료되면 주문이 취소됩니다.";
+      } else if (isRefundFailed) {
+        message = "환불에 실패해 일부 상품은 취소되지 않았습니다.";
+      } else if (canceledCount > 0 && Number(refunded) > 0) {
+        message = `환불 예정 금액 ${formatPrice(refunded)}원`;
+      } else if (returnCount > 0) {
+        message = "반품 수령 후 환불이 진행됩니다.";
+      }
 
       pushToast({
         title,
