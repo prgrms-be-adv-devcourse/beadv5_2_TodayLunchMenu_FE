@@ -94,7 +94,7 @@ function calculateSummary(items) {
     (sum, item) => sum + item.price * item.quantity,
     0,
   );
-  const shippingFee = subtotal >= 30000 || subtotal === 0 ? 0 : 3000;
+  const shippingFee = 0;
   const total = subtotal + shippingFee;
 
   return {
