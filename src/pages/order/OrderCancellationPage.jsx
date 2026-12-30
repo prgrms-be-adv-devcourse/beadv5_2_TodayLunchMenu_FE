@@ -364,21 +364,11 @@ export default function OrderCancellationPage() {
                                 </p>
                               );
                             }
-                            if (selected.liability === "SELLER") {
-                              return (
-                                <p className="mt-4 text-xs leading-5 text-indigo-600">
-                                  판매자 확인 후 환불이 진행되며, 반품 배송비는 판매자가 부담합니다.
-                                </p>
-                              );
-                            }
-                            if (selected.liability === "BUYER") {
-                              return (
-                                <p className="mt-4 text-xs leading-5 text-amber-600">
-                                  반품 배송비는 구매자가 부담합니다.
-                                </p>
-                              );
-                            }
-                            return null;
+                            return (
+                              <p className="mt-4 text-xs leading-5 text-indigo-600">
+                                판매자가 상품을 확인한 뒤 전액 환불됩니다. 반품 배송비는 없습니다.
+                              </p>
+                            );
                           })()}
                         </div>
                         <div>

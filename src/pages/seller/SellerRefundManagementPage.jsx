@@ -265,9 +265,7 @@ function InspectionModal({ refund, onClose, onSubmit, submitting }) {
                 </button>
               </div>
               <p className="mt-3 text-xs leading-5 text-gray-500">
-                {responsibility === "BUYER"
-                  ? "구매자 귀책: 반품 배송비가 환불 금액에서 차감됩니다."
-                  : "판매자 귀책: 전액 환불 + 반품 배송비를 판매자가 부담합니다."}
+                귀책과 관계없이 상품 금액 전액이 환불됩니다.
               </p>
             </div>
 
