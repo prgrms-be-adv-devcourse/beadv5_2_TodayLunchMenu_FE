@@ -19,6 +19,7 @@ const REFUND_STATUS = {
   PENDING: { label: "수령 대기", className: "bg-amber-100 text-amber-700" },
   SHIPPED: { label: "배송 중", className: "bg-blue-100 text-blue-700" },
   DELIVERED: { label: "수령 완료", className: "bg-indigo-100 text-indigo-700" },
+  REFUND_PROCESSING: { label: "환불 처리 중", className: "bg-orange-100 text-orange-700" },
   COMPLETED: { label: "환불 완료", className: "bg-emerald-100 text-emerald-700" },
   CONFIRMED: { label: "검수 완료", className: "bg-emerald-100 text-emerald-700" },
   REFUNDED: { label: "환불 완료", className: "bg-emerald-100 text-emerald-700" },
@@ -28,6 +29,7 @@ const REFUND_STATUS = {
 
 const TABS = [
   { value: "RECEIVED", label: "처리 대기" },
+  { value: "REFUND_PROCESSING", label: "환불 처리 중" },
   { value: "COMPLETED", label: "처리 완료" },
   { value: "FAILED", label: "거절" },
 ];
@@ -476,6 +478,7 @@ export default function SellerRefundManagementPage() {
             <div className="px-6 py-20 text-center">
               <p className="text-base font-semibold text-gray-700">
                 {activeTab === "RECEIVED" && "처리할 반품이 없습니다"}
+                {activeTab === "REFUND_PROCESSING" && "환불 처리 중인 반품이 없습니다"}
                 {activeTab === "COMPLETED" && "완료된 반품이 없습니다"}
                 {activeTab === "FAILED" && "거절한 반품이 없습니다"}
               </p>
