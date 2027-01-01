@@ -600,22 +600,16 @@ export default function SellerProductCreatePage() {
 
   return (
     <PageContainer>
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-blue-700">
-            Drafting
-          </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-gray-900">
-            새 상품 등록
+          <h1 className="text-[22px] font-bold tracking-tight md:text-[26px]">
+            상품 등록
           </h1>
         </div>
-        <span className="rounded-full bg-gray-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-700">
-          작성 중
-        </span>
       </div>
 
       {submitError ? (
-        <section className="mb-6 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+        <section className="mb-6 bg-photo px-4 py-3 text-sm font-medium text-alert">
           {submitError}
         </section>
       ) : null}
@@ -639,8 +633,8 @@ export default function SellerProductCreatePage() {
         submitText={isSubmitting ? "상품 등록 중..." : "상품 등록"}
         auctionSection={
           form.type === "AUCTION" ? (
-            <section className="bg-white/80 p-5 shadow-sm ring-1 ring-amber-200">
-              <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-amber-700">경매 설정</h2>
+            <section className="bg-white p-5 ring-1 ring-line">
+              <h2 className="mb-4 text-sm font-bold tracking-wider text-ink">경매 설정</h2>
               <div className="grid grid-cols-1 gap-5">
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -657,7 +651,7 @@ export default function SellerProductCreatePage() {
                         error={!!auctionErrors.startPrice}
                         className="pr-10 text-right"
                       />
-                      <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-gray-500">원</span>
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-muted">원</span>
                     </div>
                   </FormField>
                   <FormField label="입찰 단위" htmlFor="bidUnit" required error={auctionErrors.bidUnit} helpText="500원 단위로 입력">
@@ -673,7 +667,7 @@ export default function SellerProductCreatePage() {
                         error={!!auctionErrors.bidUnit}
                         className="pr-10 text-right"
                       />
-                      <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-gray-500">원</span>
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-muted">원</span>
                     </div>
                   </FormField>
                 </div>
@@ -688,7 +682,7 @@ export default function SellerProductCreatePage() {
                           setAuctionForm((prev) => ({ ...prev, startedAt: toLocalDatetimeValue(Date.now() + offset * 60_000) }));
                           setAuctionErrors((prev) => ({ ...prev, startedAt: "" }));
                         }}
-                        className="rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 transition hover:bg-amber-100"
+                        className="rounded-xs bg-photo px-3 py-1.5 text-sm font-bold text-ink transition hover:bg-photo"
                       >
                         {label}
                       </button>
@@ -717,10 +711,10 @@ export default function SellerProductCreatePage() {
                             setAuctionErrors((prev) => ({ ...prev, durationMinutes: "" }));
                           }}
                           className={[
-                            "h-10 rounded-xl text-sm font-bold transition",
+                            "h-10 rounded-xs text-sm font-bold transition",
                             active
-                              ? "bg-amber-500 text-white shadow"
-                              : "bg-amber-50 text-amber-700 hover:bg-amber-100",
+                              ? "bg-ink text-white shadow"
+                              : "bg-photo text-ink hover:bg-photo",
                           ].join(" ")}
                         >
                           {label}
@@ -729,7 +723,7 @@ export default function SellerProductCreatePage() {
                     })}
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="shrink-0 text-xs font-medium text-gray-500">직접 입력</span>
+                    <span className="shrink-0 text-sm font-medium text-muted">직접 입력</span>
                     <div className="relative flex-1">
                       <Input
                         id="durationMinutes"
@@ -741,15 +735,15 @@ export default function SellerProductCreatePage() {
                         onChange={handleAuctionChange("durationMinutes")}
                         error={!!auctionErrors.durationMinutes}
                       />
-                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs text-gray-400">분</span>
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted">분</span>
                     </div>
                   </div>
                 </FormField>
 
                 {computedEndAt && (
-                  <div className="flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm">
-                    <span className="font-medium text-amber-600">예상 종료</span>
-                    <span className="font-extrabold text-amber-900">
+                  <div className="flex items-center gap-2 rounded-xs bg-photo px-4 py-3 text-sm">
+                    <span className="font-medium text-ink">예상 종료</span>
+                    <span className="font-extrabold text-ink">
                       {computedEndAt.toLocaleString("ko-KR", {
                         year: "numeric",
                         month: "2-digit",

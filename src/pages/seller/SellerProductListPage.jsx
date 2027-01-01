@@ -1,44 +1,64 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+
 import { ApiError } from "../../api/client";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import Input from "../../components/common/Input";
-import PageContainer from "../../components/common/PageContainer";
-import SellerNav from "../../components/seller/SellerNav";
-import { useAuth } from "../../features/auth/useAuth";
-import { useRequireRole } from "../../features/auth/useRequireRole";
+import ListMessage from "../../components/common/ListMessage";
+import Notice from "../../components/common/Notice";
+import PageHeader from "../../components/common/PageHeader";
+import TextTabs from "../../components/common/TextTabs";
 import { deleteProductApi, getSellerProductsApi } from "../../features/product/productApi";
+import { cn } from "../../utils/cn";
+import { formatWon } from "../../utils/format";
 
-const FILTERS = [
-  { value: "ALL", label: "전체" },
-  { value: "ACTIVE", label: "판매중" },
-  { value: "SOLD_OUT", label: "품절" },
-];
+const LOW_STOCK = 10;
 
-function formatPrice(value) {
-  return new Intl.NumberFormat("ko-KR").format(value);
-}
-
-function StatusBadge({ status }) {
-  const meta = {
-    ACTIVE: { label: "판매중", className: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
-    SOLD_OUT: { label: "품절", className: "bg-red-50 text-red-600 border border-red-200" },
-    INACTIVE: { label: "비공개", className: "bg-gray-100 text-gray-500 border border-gray-200" },
-  }[status] ?? { label: status, className: "bg-gray-100 text-gray-500 border border-gray-200" };
+function ProductRow({ product, onDelete }) {
+  const soldOut = product.status === "SOLD_OUT" || product.stockCount <= 0;
 
   return (
-    <span className={`inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-semibold ${meta.className}`}>
-      {meta.label}
-    </span>
+    <li className="flex items-center gap-4 border-b border-line py-3.5">
+      <Link
+        to={`/seller/products/${product.id}/edit`}
+        className="group flex min-w-0 flex-1 items-center gap-4"
+      >
+        <span className="h-16 w-16 flex-none overflow-hidden bg-photo">
+          {product.image ? (
+            <img src={product.image} alt="" className="h-full w-full object-cover" />
+          ) : (
+            <span aria-hidden="true" className="block p-1.5 text-[11px] font-bold leading-tight">
+              {product.name.slice(0, 12)}
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-semibold group-hover:underline group-hover:underline-offset-4">
+            {product.name}
+          </span>
+          <span className="block truncate text-sm text-muted">
+            {product.category} ·{" "}
+            <span className={cn(product.stockCount <= LOW_STOCK && "text-alert")}>
+              {soldOut ? "품절" : `재고 ${product.stockCount}개`}
+            </span>
+          </span>
+          <span className="block font-bold tabular-nums md:hidden">{formatWon(product.price)}</span>
+        </span>
+        <span className="hidden font-bold tabular-nums md:block">{formatWon(product.price)}</span>
+      </Link>
+      <button
+        type="button"
+        onClick={() => onDelete(product)}
+        aria-label={`${product.name} 삭제`}
+        className="flex-none p-2 text-sm text-muted hover:text-alert hover:underline hover:underline-offset-4"
+      >
+        삭제
+      </button>
+    </li>
   );
 }
 
 export default function SellerProductListPage() {
-  const navigate = useNavigate();
-  const { user, loading: authLoading } = useAuth();
-  const isSeller = user?.role === "SELLER";
-  const { hasAccess } = useRequireRole("SELLER");
-
   const [keyword, setKeyword] = useState("");
   const [filter, setFilter] = useState("ALL");
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -48,229 +68,113 @@ export default function SellerProductListPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!isSeller) return;
     let cancelled = false;
 
     async function load() {
       try {
-        setLoading(true);
-        setError("");
         const { items } = await getSellerProductsApi({ page: 0, size: 50 });
-        if (!cancelled) setProducts(items.filter((p) => p.status !== "INACTIVE"));
-      } catch (err) {
-        if (!cancelled)
-          setError(err instanceof ApiError ? err.message : "상품 목록을 불러오지 못했습니다.");
+        if (!cancelled) setProducts(items.filter((product) => product.status !== "INACTIVE"));
+      } catch (loadError) {
+        if (!cancelled) {
+          setError(loadError instanceof ApiError ? loadError.message : "상품 목록을 불러오지 못했습니다.");
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
     }
 
     load();
-    return () => { cancelled = true; };
-  }, [isSeller]);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const filteredProducts = useMemo(() => {
+  const visibleProducts = useMemo(() => {
     const trimmed = keyword.trim().toLowerCase();
-    return products.filter((p) => {
-      const matchFilter = filter === "ALL" || p.status === filter;
-      const matchKeyword = !trimmed || (p.name || "").toLowerCase().includes(trimmed);
-      return matchFilter && matchKeyword;
-    });
+    return products.filter(
+      (product) =>
+        (filter === "ALL" || product.status === filter) &&
+        product.name.toLowerCase().includes(trimmed),
+    );
   }, [products, keyword, filter]);
 
-  if (authLoading) {
-    return (
-      <PageContainer>
-        <p className="py-16 text-center text-sm text-gray-400">권한을 확인하는 중...</p>
-      </PageContainer>
-    );
-  }
-
-  if (!hasAccess) return null;
-
-  const activeCount = products.filter((p) => p.status === "ACTIVE").length;
-  const soldOutCount = products.filter((p) => p.status === "SOLD_OUT").length;
+  const countStatus = (status) => products.filter((product) => product.status === status).length;
+  const tabs = [
+    { value: "ALL", label: `전체 ${products.length}` },
+    { value: "ACTIVE", label: `판매 중 ${countStatus("ACTIVE")}` },
+    { value: "SOLD_OUT", label: `품절 ${countStatus("SOLD_OUT")}` },
+  ];
 
   const handleDelete = async () => {
-    if (!deleteTarget || deleting) return;
+    if (deleting) return;
     try {
       setDeleting(true);
       setError("");
       await deleteProductApi(deleteTarget.id);
-      setProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
-      setDeleteTarget(null);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "상품을 삭제하지 못했습니다.");
+      setProducts((prev) => prev.filter((product) => product.id !== deleteTarget.id));
+    } catch (deleteError) {
+      setError(deleteError instanceof ApiError ? deleteError.message : "상품을 삭제하지 못했습니다.");
     } finally {
+      setDeleteTarget(null);
       setDeleting(false);
     }
   };
 
+  let list = <ListMessage>불러오는 중입니다</ListMessage>;
+  if (!loading && visibleProducts.length === 0) {
+    list = (
+      <ListMessage>
+        {products.length === 0 ? "등록한 상품이 없습니다." : "조건에 맞는 상품이 없습니다."}
+      </ListMessage>
+    );
+  } else if (!loading) {
+    list = (
+      <ul className="border-t border-ink">
+        {visibleProducts.map((product) => (
+          <ProductRow key={product.id} product={product} onDelete={setDeleteTarget} />
+        ))}
+      </ul>
+    );
+  }
+
   return (
     <>
-      <SellerNav currentPage="products" />
-      <PageContainer>
-        {/* 헤더 */}
-        <div className="mb-5 flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-blue-500">Seller Hub</p>
-            <h1 className="mt-0.5 text-xl font-extrabold text-gray-900">상품 관리</h1>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigate("/seller/products/new")}
-            className="flex items-center gap-1.5 rounded-full bg-blue-700 px-4 py-2 text-sm font-bold text-white shadow-md transition hover:bg-blue-700 active:scale-[0.97]"
+      <PageHeader
+        title="상품"
+        action={
+          <Link
+            to="/seller/products/new"
+            className="inline-flex h-11 items-center rounded-xs bg-ink px-5 text-[15px] font-semibold text-white hover:bg-black/80"
           >
-            <span className="text-base leading-none">+</span>
             상품 등록
-          </button>
-        </div>
+          </Link>
+        }
+      />
+      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <TextTabs label="상품 상태" tabs={tabs} value={filter} onChange={setFilter} />
+        <Input
+          type="search"
+          aria-label="내 상품 검색"
+          placeholder="내 상품 검색"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+          className="h-11 md:w-72"
+        />
+      </div>
 
-        {/* 통계 요약 */}
-        {!loading && products.length > 0 && (
-          <div className="mb-5 grid grid-cols-3 divide-x divide-gray-100 bg-white py-3 shadow-sm ring-1 ring-gray-100">
-            {[
-              { label: "전체", value: products.length, color: "text-gray-900" },
-              { label: "판매중", value: activeCount, color: "text-emerald-600" },
-              { label: "품절", value: soldOutCount, color: "text-red-500" },
-            ].map(({ label, value, color }) => (
-              <div key={label} className="flex flex-col items-center gap-0.5 px-2">
-                <span className={`text-lg font-extrabold ${color}`}>{value}</span>
-                <span className="text-[10px] text-gray-400">{label}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* 검색 */}
-        <div className="mb-3">
-          <Input
-            placeholder="상품명으로 검색"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-          />
-        </div>
-
-        {/* 상태 필터 */}
-        <div className="-mx-6 mb-5 overflow-x-auto">
-          <div className="flex gap-1.5 px-6">
-            {FILTERS.map(({ value, label }) => {
-              const active = filter === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setFilter(value)}
-                  className={[
-                    "flex-shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition",
-                    active
-                      ? "bg-blue-700 text-white"
-                      : "bg-gray-100 text-gray-500 hover:bg-gray-200",
-                  ].join(" ")}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* 에러 */}
-        {error && (
-          <div className="mb-4 bg-red-50 px-4 py-3 text-sm text-red-600">{error}</div>
-        )}
-
-        {/* 상품 목록 */}
-        {loading ? (
-          <p className="py-16 text-center text-sm text-gray-400">상품을 불러오는 중...</p>
-        ) : filteredProducts.length === 0 ? (
-          <div className="py-16 text-center">
-            <p className="text-sm text-gray-400">
-              {products.length === 0 ? "등록된 상품이 없습니다." : "조건에 맞는 상품이 없습니다."}
-            </p>
-            {products.length === 0 && (
-              <button
-                type="button"
-                onClick={() => navigate("/seller/products/new")}
-                className="mt-4 text-sm font-semibold text-blue-600 underline underline-offset-2"
-              >
-                첫 상품 등록하기
-              </button>
-            )}
-          </div>
-        ) : (
-          <ul className="space-y-3">
-            {filteredProducts.map((product) => (
-              <li key={product.id}>
-                <article
-                  className="flex cursor-pointer gap-3 bg-white p-3.5 shadow-sm ring-1 ring-gray-100 transition hover:ring-blue-200"
-                  onClick={() => navigate(`/seller/products/${product.id}/edit`)}
-                >
-                  {/* 썸네일 */}
-                  <div className="h-[72px] w-[72px] flex-shrink-0 overflow-hidden bg-gray-50">
-                    {product.image ? (
-                      <img src={product.image} alt={product.name} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-xl font-bold text-gray-300">
-                        {(product.name || "P").slice(0, 1).toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* 정보 */}
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-sm font-bold text-gray-900 leading-snug">
-                        {product.name}
-                      </p>
-                      <StatusBadge status={product.status} />
-                    </div>
-
-                    <p className="mt-0.5 truncate text-xs text-gray-400">{product.category}</p>
-
-                    <p className="mt-1 text-sm font-extrabold text-blue-700">
-                      {formatPrice(product.price)}원
-                    </p>
-
-                    <div className="mt-2 flex items-center justify-between">
-                      <p className="text-xs text-gray-400">
-                        재고{" "}
-                        <span
-                          className={
-                            product.stockCount === 0
-                              ? "font-bold text-red-500"
-                              : "font-semibold text-gray-700"
-                          }
-                        >
-                          {product.stockCount}개
-                        </span>
-                      </p>
-
-                      <button
-                        type="button"
-                        className="text-xs text-gray-400 transition hover:text-red-500"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteTarget(product);
-                        }}
-                      >
-                        삭제
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              </li>
-            ))}
-          </ul>
-        )}
-      </PageContainer>
+      {error ? (
+        <Notice tone="error" className="mb-4">
+          {error}
+        </Notice>
+      ) : null}
+      {list}
 
       <ConfirmModal
-        open={!!deleteTarget}
+        open={Boolean(deleteTarget)}
         onClose={() => setDeleteTarget(null)}
         title="상품을 삭제할까요?"
-        description={deleteTarget ? `"${deleteTarget.name}"을(를) 삭제합니다.` : ""}
-        confirmText="삭제"
+        description={deleteTarget ? `'${deleteTarget.name}' 상품을 삭제합니다.` : ""}
+        confirmText={deleting ? "삭제 중" : "삭제"}
         confirmVariant="danger"
         onConfirm={handleDelete}
       />

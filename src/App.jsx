@@ -4,6 +4,7 @@ import { Navigate } from "react-router-dom";
 import AdminLayout from "./components/admin/AdminLayout";
 import RequireAdmin from "./components/common/RequireAdmin";
 import Layout from "./components/layout/Layout";
+import SellerLayout from "./components/seller/SellerLayout";
 import EmailVerificationPage from "./pages/auth/EmailVerificationPage";
 import ForgotPasswordPage from "./pages/auth/ForgotPasswordPage";
 import KakaoLinkRequiredPage from "./pages/auth/KakaoLinkRequiredPage";
@@ -49,8 +50,8 @@ import ProductListPage from "./pages/product/ProductListPage";
 import SellerCategoryPage from "./pages/seller/SellerCategoryPage";
 import SellerRegisterPage from "./pages/seller/SellerRegisterPage";
 import SellerAccountVerificationPage from "./pages/seller/SellerAccountVerificationPage";
+import SellerAccountPage from "./pages/seller/SellerAccountPage";
 import SellerMyPage from "./pages/seller/SellerMyPage";
-import SellerOrderListPage from "./pages/seller/SellerOrderListPage";
 import SellerProductCreatePage from "./pages/seller/SellerProductCreatePage";
 import SellerProductEditPage from "./pages/seller/SellerProductEditPage";
 import SellerProductListPage from "./pages/seller/SellerProductListPage";
@@ -109,26 +110,30 @@ const router = createBrowserRouter([
       { path: "member-reports/new", element: <MemberReportCreatePage /> },
       { path: "member-reports/me", element: <MemberReportHistoryPage /> },
       { path: "notifications", element: <NotificationListPage /> },
-      { path: "seller/categories", element: <SellerCategoryPage /> },
       { path: "seller/register", element: <SellerRegisterPage /> },
       {
         path: "seller/account-verification",
         element: <SellerAccountVerificationPage />,
       },
-      { path: "seller", element: <Navigate to="/seller/me" replace /> },
-      { path: "seller/me", element: <SellerMyPage /> },
-      { path: "seller/orders", element: <SellerOrderListPage /> },
-      { path: "seller/products", element: <SellerProductListPage /> },
-      { path: "seller/products/new", element: <SellerProductCreatePage /> },
-      {
-        path: "seller/products/:productId/edit",
-        element: <SellerProductEditPage />,
-      },
-      { path: "seller/settlements", element: <SellerSettlementPage /> },
-      { path: "seller/refunds", element: <SellerRefundManagementPage /> },
-      { path: "seller/delivery", element: <SellerDeliveryPage /> },
       { path: "auctions", element: <AuctionListPage /> },
       { path: "auctions/:auctionId", element: <AuctionDetailPage /> },
+    ],
+  },
+  {
+    path: "/seller",
+    element: <SellerLayout />,
+    children: [
+      { index: true, element: <Navigate to="/seller/me" replace /> },
+      { path: "me", element: <SellerMyPage /> },
+      { path: "account", element: <SellerAccountPage /> },
+      { path: "categories", element: <SellerCategoryPage /> },
+      { path: "orders", element: <Navigate to="/seller/settlements" replace /> },
+      { path: "products", element: <SellerProductListPage /> },
+      { path: "products/new", element: <SellerProductCreatePage /> },
+      { path: "products/:productId/edit", element: <SellerProductEditPage /> },
+      { path: "settlements", element: <SellerSettlementPage /> },
+      { path: "refunds", element: <SellerRefundManagementPage /> },
+      { path: "delivery", element: <SellerDeliveryPage /> },
     ],
   },
   {

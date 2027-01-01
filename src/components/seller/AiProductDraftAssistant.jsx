@@ -22,16 +22,13 @@ export default function AiProductDraftAssistant({
   const hasDraft = hasDraftValue(draft);
 
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-violet-50 via-white to-fuchsia-50 p-4 ring-1 ring-purple-100">
+    <div className="rounded-xs bg-white p-4 ring-1 ring-line">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-violet-500">
-            AI Assist
-          </p>
-          <h3 className="mt-1 text-lg font-extrabold tracking-tight text-gray-900">
+          <h3 className="text-lg font-extrabold tracking-tight text-ink">
             AI로 상품 초안 만들기
           </h3>
-          <p className="mt-1 text-sm leading-6 text-gray-600">
+          <p className="mt-1 text-sm leading-6 text-muted">
             등록한 이미지를 분석해 상품명, 설명, 가격 초안을 제안합니다.
           </p>
         </div>
@@ -48,39 +45,39 @@ export default function AiProductDraftAssistant({
       </div>
 
       {helperText ? (
-        <p className="mt-3 text-sm font-medium text-violet-700">{helperText}</p>
+        <p className="mt-3 text-sm font-medium text-ink">{helperText}</p>
       ) : null}
 
       {error ? (
-        <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-medium text-red-600">
+        <p className="mt-3 rounded-xs bg-photo px-3 py-2 text-sm font-medium text-alert">
           {error}
         </p>
       ) : null}
 
       {hasDraft ? (
-        <div className="mt-4 rounded-2xl bg-white/80 p-4 ring-1 ring-purple-100">
+        <div className="mt-4 rounded-xs bg-white p-4 ring-1 ring-line">
           <div className="grid gap-3 md:grid-cols-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-violet-500">
+              <p className="text-sm font-bold text-ink">
                 상품명
               </p>
-              <p className="mt-1 text-sm font-bold text-gray-900">
+              <p className="mt-1 text-sm font-bold text-ink">
                 {draft.suggestedTitle || "-"}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-violet-500">
+              <p className="text-sm font-bold text-ink">
                 가격
               </p>
-              <p className="mt-1 text-sm font-bold text-gray-900">
+              <p className="mt-1 text-sm font-bold text-ink">
                 {draft.suggestedPrice ? `${draft.suggestedPrice}원` : "-"}
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-violet-500">
+              <p className="text-sm font-bold text-ink">
                 키워드
               </p>
-              <p className="mt-1 text-sm font-bold text-gray-900">
+              <p className="mt-1 text-sm font-bold text-ink">
                 {draft.suggestedKeywords?.length
                   ? draft.suggestedKeywords.join(", ")
                   : "-"}
@@ -89,13 +86,13 @@ export default function AiProductDraftAssistant({
           </div>
 
           {draft.suggestedDescription ? (
-            <p className="mt-3 line-clamp-3 text-sm leading-6 text-gray-600">
+            <p className="mt-3 line-clamp-3 text-sm leading-6 text-muted">
               {draft.suggestedDescription}
             </p>
           ) : null}
 
           {draft.notes ? (
-            <p className="mt-3 rounded-xl bg-purple-50 px-3 py-2 text-xs font-medium text-violet-700">
+            <p className="mt-3 rounded-xs bg-photo px-3 py-2 text-sm font-medium text-ink">
               {draft.notes}
             </p>
           ) : null}
