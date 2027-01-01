@@ -7,12 +7,21 @@ import Input from "../../components/common/Input";
 import Modal from "../../components/common/Modal";
 import PageContainer from "../../components/common/PageContainer";
 import PageHeader from "../../components/common/PageHeader";
+import Select from "../../components/common/Select";
+import { useAuth } from "../../features/auth/useAuth";
 import { useRequireAuth } from "../../features/auth/useRequireRole";
+import {
+  BANKS,
+  findBankCode,
+  findBankName,
+  normalizeAccountNumber,
+} from "../../features/payment/banks";
 import {
   createWithdrawalApi,
   getWalletSummaryApi,
   getWithdrawalsApi,
 } from "../../features/payment/paymentApi";
+import { useSeller } from "../../features/seller/useSeller";
 
 const MIN_WITHDRAW_AMOUNT = 5000;
 const WITHDRAW_FEE = 1000;
@@ -39,10 +48,6 @@ function formatDate(value) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(date);
-}
-
-function normalizeBankAccount(value) {
-  return value.trim().replaceAll("-", "").replaceAll(" ", "");
 }
 
 function getWithdrawalStatusLabel(status) {
@@ -79,6 +84,8 @@ function getWithdrawalStatusClass(status) {
 export default function WithdrawalPage() {
   const navigate = useNavigate();
   useRequireAuth();
+  const { user } = useAuth();
+  const { seller } = useSeller(user?.role === "SELLER");
   const [wallet, setWallet] = useState(null);
   const [withdrawals, setWithdrawals] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -86,12 +93,13 @@ export default function WithdrawalPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [amount, setAmount] = useState("");
+  const [bankCode, setBankCode] = useState("");
   const [bankAccount, setBankAccount] = useState("");
   const [accountHolder, setAccountHolder] = useState("");
   const [openConfirmModal, setOpenConfirmModal] = useState(false);
 
   const parsedAmount = Number(amount || 0);
-  const normalizedBankAccount = normalizeBankAccount(bankAccount);
+  const normalizedBankAccount = normalizeAccountNumber(bankAccount);
   const actualAmount = Math.max(parsedAmount - WITHDRAW_FEE, 0);
   const balance = wallet?.balance ?? 0;
 
@@ -108,6 +116,10 @@ export default function WithdrawalPage() {
       return "출금 금액이 현재 예치금보다 큽니다.";
     }
 
+    if (!bankCode) {
+      return "은행을 선택해 주세요.";
+    }
+
     if (!/^\d{6,20}$/.test(normalizedBankAccount)) {
       return "계좌번호는 숫자 6~20자리로 입력해 주세요.";
     }
@@ -117,7 +129,7 @@ export default function WithdrawalPage() {
     }
 
     return "";
-  }, [accountHolder, balance, normalizedBankAccount, parsedAmount]);
+  }, [accountHolder, balance, bankCode, normalizedBankAccount, parsedAmount]);
 
   const canSubmit = !loading && !submitting && !formError;
 
@@ -220,6 +232,11 @@ export default function WithdrawalPage() {
     setOpenConfirmModal(true);
   };
 
+  const handleLoadRegisteredAccount = () => {
+    setBankCode(findBankCode(seller.bankName));
+    setBankAccount(normalizeAccountNumber(seller.account));
+  };
+
   const handleCreateWithdrawal = async () => {
     try {
       setSubmitting(true);
@@ -228,6 +245,7 @@ export default function WithdrawalPage() {
 
       const withdrawal = await createWithdrawalApi({
         amount: parsedAmount,
+        bankCode,
         bankAccount: normalizedBankAccount,
         accountHolder: accountHolder.trim(),
       });
@@ -238,6 +256,7 @@ export default function WithdrawalPage() {
       }));
       setWithdrawals((prev) => [withdrawal, ...prev]);
       setAmount("");
+      setBankCode("");
       setBankAccount("");
       setAccountHolder("");
       setOpenConfirmModal(false);
@@ -333,6 +352,25 @@ export default function WithdrawalPage() {
                 </button>
               ))}
             </div>
+
+            {seller?.account ? (
+              <Button variant="secondary" size="sm" onClick={handleLoadRegisteredAccount}>
+                등록된 계좌 불러오기
+              </Button>
+            ) : null}
+
+            <Select
+              aria-label="은행"
+              value={bankCode}
+              onChange={(event) => setBankCode(event.target.value)}
+            >
+              <option value="">은행 선택</option>
+              {BANKS.map((bank) => (
+                <option key={bank.code} value={bank.code}>
+                  {bank.name}
+                </option>
+              ))}
+            </Select>
 
             <Input
               inputMode="numeric"
@@ -470,7 +508,9 @@ export default function WithdrawalPage() {
         <div className="bg-blue-50/80 px-4 py-4 text-sm text-gray-700">
           <div className="flex items-center justify-between">
             <span>계좌번호</span>
-            <strong>{normalizedBankAccount}</strong>
+            <strong>
+              {findBankName(bankCode)} {normalizedBankAccount}
+            </strong>
           </div>
           <div className="mt-2 flex items-center justify-between">
             <span>예금주</span>

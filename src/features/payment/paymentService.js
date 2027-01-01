@@ -92,11 +92,12 @@ async function failChargeApi({ orderId, code, message }) {
   return getApiPayload(response.data);
 }
 
-async function createWithdrawalApi({ amount, bankAccount, accountHolder }) {
+async function createWithdrawalApi({ amount, bankCode, bankAccount, accountHolder }) {
   const response = await apiClient(PAYMENT_ENDPOINTS.withdrawals, {
     method: "POST",
     body: {
       amount,
+      bankCode,
       bankAccount,
       accountHolder,
     },
