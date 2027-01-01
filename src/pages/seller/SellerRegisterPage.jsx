@@ -89,28 +89,22 @@ export default function SellerRegisterPage() {
   return (
     <>
       <PageContainer>
-        <section className="mb-8">
-          <div className="mb-2 flex items-end justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-blue-700">
-              Step 1 of 2
-            </span>
-            <span className="text-sm font-bold text-gray-500">판매자 등록</span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-            <div className="h-full w-1/2 rounded-full bg-blue-700" />
-          </div>
-        </section>
+        <ol className="mb-5 flex gap-5 text-sm">
+          <li aria-current="step" className="font-bold">
+            1. 계좌 등록
+          </li>
+          <li className="text-muted">2. 계좌 인증</li>
+        </ol>
 
-        <h1 className="mb-3 text-3xl font-extrabold tracking-tight text-gray-900">
-          정산 계좌를 등록하고 판매를 시작해보세요
+        <h1 className="mb-2 text-[22px] font-bold tracking-tight md:text-[26px]">
+          판매자 등록
         </h1>
-        <p className="mb-8 text-sm leading-relaxed text-gray-500">
-          계좌 정보를 먼저 등록하면 다음 단계에서 mock 인증 코드가 자동 입력된 계좌
-          인증 화면으로 이동합니다.
+        <p className="mb-8 text-sm leading-relaxed text-muted">
+          계좌를 등록하고 인증하면 상품을 판매할 수 있습니다.
         </p>
 
         <form className="space-y-8" onSubmit={handleSubmit}>
-          <section className="bg-white/80 p-5 shadow-sm ring-1 ring-gray-200">
+          <section className="bg-white p-5 ring-1 ring-line">
             <div className="space-y-6">
               <FormField
                 label="은행명"
@@ -146,30 +140,30 @@ export default function SellerRegisterPage() {
           </section>
 
           {submitError ? (
-            <section className="bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
+            <section className="bg-photo px-4 py-3 text-sm font-medium text-alert">
               {submitError}
             </section>
           ) : null}
 
           <section className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 bg-blue-50/80 p-4">
-              <h4 className="text-sm font-bold text-gray-900">다음 단계 자동 연결</h4>
-              <p className="mt-1 text-xs leading-relaxed text-gray-500">
+            <div className="col-span-2 bg-photo p-4">
+              <h4 className="text-sm font-bold text-ink">다음 단계 자동 연결</h4>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
                 등록이 완료되면 계좌 인증 후속 페이지로 이동하고, mock 인증 코드는 자동으로
                 입력됩니다.
               </p>
             </div>
 
-            <div className="bg-white p-4 shadow-sm ring-1 ring-gray-200">
-              <h4 className="text-xs font-bold text-gray-900">자동 입력 코드</h4>
-              <p className="mt-1 text-[11px] leading-relaxed text-gray-500">
+            <div className="bg-white p-4 ring-1 ring-line">
+              <h4 className="text-sm font-bold text-ink">자동 입력 코드</h4>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
                 개발용 인증 코드는 다음 화면에서 자동으로 채워집니다.
               </p>
             </div>
 
-            <div className="bg-white p-4 shadow-sm ring-1 ring-gray-200">
-              <h4 className="text-xs font-bold text-gray-900">판매자 전환</h4>
-              <p className="mt-1 text-[11px] leading-relaxed text-gray-500">
+            <div className="bg-white p-4 ring-1 ring-line">
+              <h4 className="text-sm font-bold text-ink">판매자 전환</h4>
+              <p className="mt-1 text-sm leading-relaxed text-muted">
                 계좌 인증 완료 후 판매 기능 화면으로 자연스럽게 이어집니다.
               </p>
             </div>

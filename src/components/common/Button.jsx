@@ -1,5 +1,18 @@
 import { cn } from "../../utils/cn";
 
+const variants = {
+  primary: "border border-ink bg-ink text-white hover:bg-black/80",
+  secondary: "border border-field bg-white text-ink hover:border-ink",
+  ghost: "text-ink underline underline-offset-4 hover:no-underline",
+  danger: "border border-alert bg-alert text-white hover:bg-alert/85",
+};
+
+const sizes = {
+  sm: "h-9 px-3.5 text-sm",
+  md: "h-12 px-5 text-[15px]",
+  lg: "h-[54px] px-6 text-base",
+};
+
 export default function Button({
   children,
   type = "button",
@@ -9,26 +22,13 @@ export default function Button({
   disabled = false,
   ...props
 }) {
-  const variants = {
-    primary: "bg-blue-600 text-white hover:bg-blue-700",
-    secondary: "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100",
-    ghost: "bg-transparent text-blue-600 hover:bg-blue-50",
-    danger: "bg-red-600 text-white hover:bg-red-700",
-  };
-
-  const sizes = {
-    sm: "h-10 px-4 text-sm rounded",
-    md: "h-12 px-5 text-sm rounded",
-    lg: "h-14 px-6 text-base rounded font-bold",
-  };
-
   return (
     <button
       type={type}
       disabled={disabled}
       className={cn(
-        "inline-flex items-center justify-center transition",
-        "disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center whitespace-nowrap rounded-xs font-semibold transition-colors",
+        "disabled:cursor-not-allowed disabled:opacity-40",
         variants[variant],
         sizes[size],
         className,

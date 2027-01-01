@@ -5,6 +5,7 @@ import { ApiError } from "../../api/client";
 import Button from "../../components/common/Button";
 import FormField from "../../components/common/FormField";
 import Input from "../../components/common/Input";
+import Notice from "../../components/common/Notice";
 import PageContainer from "../../components/common/PageContainer";
 import { setAuthTokens } from "../../features/auth/authStore";
 import { useAuth } from "../../features/auth/useAuth";
@@ -101,33 +102,6 @@ function formatRemainingTime(expiresAt) {
   const seconds = String(totalSeconds % 60).padStart(2, "0");
 
   return `${minutes}:${seconds}`;
-}
-
-function formatDateTime(value) {
-  const parsed = parseLocalDateTime(value);
-  if (!parsed) {
-    return "-";
-  }
-
-  return new Intl.DateTimeFormat("ko-KR", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(parsed);
-}
-
-function getStatusBadgeClass(status) {
-  switch (status) {
-    case "VERIFIED":
-      return "bg-emerald-100 text-emerald-700 ring-emerald-200";
-    case "FAILED":
-    case "EXPIRED":
-    case "CANCELLED":
-      return "bg-red-100 text-red-700 ring-red-200";
-    default:
-      return "bg-blue-100 text-blue-700 ring-gray-200";
-  }
 }
 
 function getStatusText(status) {
@@ -261,11 +235,6 @@ export default function SellerAccountVerificationPage() {
     };
   }, [navigate, verification?.sessionId]);
 
-  const verificationDigits = (code || "")
-    .slice(0, CODE_LENGTH)
-    .padEnd(CODE_LENGTH, " ")
-    .split("");
-
   const hasSession = Boolean(verification?.sessionId);
   const apiStatus = verification?.status ?? "PENDING";
   const isExpired = apiStatus === "EXPIRED";
@@ -283,8 +252,6 @@ export default function SellerAccountVerificationPage() {
     isAttemptLimitExceeded ||
     isResendLimitExceeded;
   const isSecondaryActionDisabled = isVerificationLocked || isVerified;
-  const disabledButtonClassName =
-    "bg-gray-200 text-gray-500 shadow-none hover:bg-gray-200 hover:brightness-100";
 
   const handleCodeChange = (event) => {
     const nextCode = event.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH);
@@ -428,248 +395,90 @@ export default function SellerAccountVerificationPage() {
 
   return (
     <PageContainer>
-      <section className="mb-8">
-        <div className="mb-2 flex items-end justify-between">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-blue-700">
-            Step 2 of 2
-          </span>
-          <span className="text-sm font-bold text-gray-500">계좌 인증</span>
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
-          <div className="h-full w-full rounded-full bg-blue-700" />
-        </div>
-      </section>
+      <section className="max-w-[520px]">
+        <ol className="mb-5 flex gap-5 text-sm">
+          <li className="text-muted">1. 계좌 등록</li>
+          <li aria-current="step" className="font-bold">
+            2. 계좌 인증
+          </li>
+        </ol>
+        <h1 className="mb-6 text-[22px] font-bold tracking-tight md:text-[26px]">계좌 인증</h1>
 
-      <section className="relative overflow-hidden bg-blue-700 p-6 text-white shadow-xl">
-        <div className="absolute -right-14 -top-16 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-        <div className="absolute -bottom-16 -left-10 h-28 w-28 rounded-full bg-white/10 blur-2xl" />
+        {error ? (
+          <Notice tone="error" className="mb-5">
+            {error}
+          </Notice>
+        ) : null}
+        {notice ? <Notice className="mb-5">{notice}</Notice> : null}
 
-        <div className="relative flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-blue-100">
-              Verify Account
+        {!hasSession && !loadingCurrent ? (
+          <>
+            <p className="border-y border-line py-10 text-center text-muted">
+              진행 중인 인증이 없습니다. 계좌를 다시 입력해 주세요.
             </p>
-            <h1 className="mt-3 text-3xl font-extrabold tracking-tight">
-              계좌 인증을 완료해 주세요
-            </h1>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-blue-100">
-              판매자 등록 마지막 단계입니다. 현재 인증 세션 상태와 남은 시간을
-              확인한 뒤 mock 인증 코드를 제출하면 인증을 완료할 수 있습니다.
-            </p>
-          </div>
-
-          <span
-            className={[
-              "inline-flex rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] ring-1",
-              getStatusBadgeClass(apiStatus),
-            ].join(" ")}
-          >
-            {getStatusText(apiStatus)}
-          </span>
-        </div>
-
-        <div className="relative mt-6 grid grid-cols-2 gap-3">
-          <div className="bg-white/12 p-4 backdrop-blur">
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-100">
-              Time Remaining
-            </p>
-            <p className="mt-2 text-2xl font-extrabold">{remainingTime}</p>
-          </div>
-
-          <div className="bg-white/12 p-4 backdrop-blur">
-            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-100">
-              Attempts
-            </p>
-            <p className="mt-2 text-2xl font-extrabold">
-              {verification?.attemptCount ?? 0} / {MAX_ATTEMPTS}
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {error ? (
-        <section className="mt-6 bg-red-50 px-4 py-3 text-sm font-medium text-red-600">
-          {error}
-        </section>
-      ) : null}
-
-      {notice ? (
-        <section className="mt-6 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-          {notice}
-        </section>
-      ) : null}
-
-      {!hasSession && !loadingCurrent ? (
-        <section className="mt-6 bg-white p-6 shadow-sm ring-1 ring-gray-200">
-          <h2 className="text-2xl font-extrabold tracking-tight text-gray-900">
-            진행 중인 인증이 없습니다
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-gray-500">
-            판매자 등록 화면에서 계좌 정보를 다시 입력하고 인증을 시작해 주세요.
-          </p>
-          <div className="mt-6">
-            <Button className="w-full" size="lg" onClick={() => navigate("/seller/register")}>
-              판매자 등록으로 돌아가기
+            <Button className="mt-6 w-full" size="lg" onClick={() => navigate("/seller/register")}>
+              계좌 입력하기
             </Button>
-          </div>
-        </section>
-      ) : (
-        <>
-          <section className="mt-6 bg-white p-6 shadow-sm ring-1 ring-gray-200">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-blue-700">
-                  Registered Account
-                </p>
-                <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-gray-900">
-                  {verification?.bankName || "등록 계좌"}
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
-                  {verification?.maskedAccountNumber || "계좌번호를 확인할 수 없습니다."}
-                </p>
+          </>
+        ) : (
+          <>
+            <dl className="mb-6 border-t border-ink text-[15px]">
+              <div className="flex gap-4 border-b border-line py-3">
+                <dt className="w-20 flex-none text-muted">계좌</dt>
+                <dd className="tabular-nums">
+                  {verification?.bankName} {verification?.maskedAccountNumber}
+                </dd>
               </div>
-
-              <div className="bg-blue-100 px-4 py-3 text-right">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blue-700">
-                  Resend
-                </p>
-                <p className="mt-1 text-xl font-extrabold text-blue-900">
-                  {verification?.resendCount ?? 0}회
-                </p>
+              <div className="flex gap-4 border-b border-line py-3">
+                <dt className="w-20 flex-none text-muted">상태</dt>
+                <dd>{getStatusText(apiStatus)}</dd>
               </div>
-            </div>
-
-            <div className="mt-5 grid grid-cols-2 gap-3 text-sm text-gray-500">
-              <div className="bg-gray-50 px-4 py-3">
-                <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-gray-400">
-                  Status
-                </span>
-                <span className="mt-1 block font-medium text-gray-700">
-                  {getStatusText(apiStatus)}
-                </span>
+              <div className="flex gap-4 border-b border-line py-3">
+                <dt className="w-20 flex-none text-muted">남은 시간</dt>
+                <dd className="tabular-nums">{remainingTime}</dd>
               </div>
-              <div className="bg-gray-50 px-4 py-3">
-                <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-gray-400">
-                  Expires At
-                </span>
-                <span className="mt-1 block font-medium text-gray-700">
-                  {formatDateTime(verification?.expiresAt)}
-                </span>
-              </div>
-            </div>
+            </dl>
 
-            <div className="mt-5 border-l-4 border-blue-500 bg-blue-50/80 px-4 py-4">
-              <p className="text-sm leading-relaxed text-blue-900">
-                개발용 모의 인증 화면입니다. 현재 세션의 상태, 남은 시간, 시도 횟수,
-                재전송 횟수를 응답값 그대로 반영합니다. 자동 입력된 인증 코드를 그대로
-                제출하면 계좌 인증이 완료됩니다.
-              </p>
-            </div>
-          </section>
+            <FormField
+              label="인증번호"
+              htmlFor="verificationCode"
+              helpText="모의 인증이라 번호가 미리 채워집니다."
+            >
+              <Input
+                id="verificationCode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={handleCodeChange}
+                className="text-xl tracking-[0.3em]"
+                disabled={!hasSession || cancelling || loadingCurrent}
+              />
+            </FormField>
 
-          <section className="mt-6 bg-white p-6 shadow-sm ring-1 ring-gray-200">
-            <h2 className="text-2xl font-extrabold tracking-tight text-gray-900">
-              Enter Verification Code
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-gray-500">
-              서버에서 내려준 mock 인증 코드를 자동으로 채워두었습니다.
-            </p>
-
-            <div className="mt-6 grid grid-cols-6 gap-2">
-              {verificationDigits.map((digit, index) => (
-                <div
-                  key={`verification-digit-${index}`}
-                  className="flex h-16 items-center justify-center bg-blue-50 text-2xl font-bold text-gray-900 shadow-inner ring-1 ring-gray-200"
-                >
-                  {digit.trim() || "-"}
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-6">
-              <FormField
-                label="인증 코드"
-                htmlFor="verificationCode"
-                helpText="자동 입력된 코드를 확인한 뒤 인증 완료 버튼을 눌러 주세요."
-              >
-                <Input
-                  id="verificationCode"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  value={code}
-                  onChange={handleCodeChange}
-                  placeholder="인증 코드 6자리"
-                  className="text-center text-2xl font-bold tracking-[0.45em]"
-                  disabled={!hasSession || cancelling || loadingCurrent}
-                />
-              </FormField>
-            </div>
-
-            <div className="mt-6 grid grid-cols-2 gap-3 text-sm text-gray-500">
-              <div className="bg-gray-50 px-4 py-3">
-                <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-gray-400">
-                  Session
-                </span>
-                <span className="mt-1 block truncate font-medium text-gray-700">
-                  {verification?.sessionId || "-"}
-                </span>
-              </div>
-              <div className="bg-gray-50 px-4 py-3">
-                <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-gray-400">
-                  API Status
-                </span>
-                <span className="mt-1 block font-medium text-gray-700">
-                  {verification?.status || "-"}
-                </span>
-              </div>
-            </div>
-
-            <div className="mt-8">
-              <Button
-                size="lg"
-                className={[
-                  "w-full",
-                  isVerificationLocked ? disabledButtonClassName : "",
-                ].join(" ")}
-                onClick={handleConfirm}
-                disabled={isVerificationLocked}
-              >
-                {submitting
-                  ? "인증 중..."
-                  : isVerified
-                    ? "판매자 센터로 이동하기"
-                    : "계좌 인증 완료하기"}
-              </Button>
-            </div>
-
-            <div className="mt-5 flex flex-col items-center gap-4 sm:flex-row">
-              <Button
-                variant="secondary"
-                className={[
-                  "w-full sm:flex-1",
-                  isSecondaryActionDisabled ? disabledButtonClassName : "",
-                ].join(" ")}
+            <Button size="lg" className="mt-6 w-full" onClick={handleConfirm} disabled={isVerificationLocked}>
+              {submitting ? "인증 중" : isVerified ? "판매자 센터로 이동" : "계좌 인증"}
+            </Button>
+            <div className="mt-4 flex gap-5 text-sm">
+              <button
+                type="button"
                 onClick={handleResend}
                 disabled={isSecondaryActionDisabled}
+                className="underline underline-offset-4 disabled:opacity-40"
               >
-                {resending ? "재전송 중..." : "인증 코드 재전송"}
-              </Button>
-
-              <Button
-                variant="ghost"
-                className={[
-                  "w-full sm:flex-1",
-                  isSecondaryActionDisabled ? disabledButtonClassName : "",
-                ].join(" ")}
+                {resending ? "보내는 중" : "인증번호 다시 받기"}
+              </button>
+              <button
+                type="button"
                 onClick={handleCancel}
                 disabled={isSecondaryActionDisabled}
+                className="underline underline-offset-4 disabled:opacity-40"
               >
-                {cancelling ? "취소 중..." : "인증 요청 취소"}
-              </Button>
+                {cancelling ? "취소 중" : "인증 취소"}
+              </button>
             </div>
-          </section>
-        </>
-      )}
+          </>
+        )}
+      </section>
     </PageContainer>
   );
 }

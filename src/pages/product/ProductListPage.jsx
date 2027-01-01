@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Menu } from "lucide-react";
 import ProductCard from "../../components/product/ProductCard";
 import { useCart } from "../../features/cart/useCart";
@@ -93,27 +93,22 @@ function CategoryTree({ tree, selectedId, onSelect }) {
 
 export default function ProductListPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const initialCategoryId = new URLSearchParams(location.search).get("categoryId");
-
-  const [keyword, setKeyword] = useState("");
-  const [debouncedKeyword, setDebouncedKeyword] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedCategoryId = searchParams.get("categoryId");
+  const keyword = searchParams.get("keyword") ?? "";
   const [statusFilter, setStatusFilter] = useState("전체");
   const [sort, setSort] = useState("latest");
-  const [selectedCategoryId, setSelectedCategoryId] = useState(initialCategoryId);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedKeyword(keyword.trim()), 400);
-    return () => clearTimeout(timer);
-  }, [keyword]);
+  const setSelectedCategoryId = (categoryId) =>
+    setSearchParams(categoryId ? { categoryId } : {});
 
   useEffect(() => {
     // 필터/검색 변경 시 첫 페이지로 리셋 — 의도된 cascading 1회
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentPage(0);
-  }, [debouncedKeyword, selectedCategoryId, sort, statusFilter]);
+  }, [keyword, selectedCategoryId, sort, statusFilter]);
 
   const { addToCart } = useCart({ autoLoad: false });
   const { toast, showToast } = useCartToast();
@@ -140,7 +135,7 @@ export default function ProductListPage() {
             page: pageNum,
             size: FETCH_SIZE,
             sort: SORT_MAP[sort],
-            keyword: debouncedKeyword || undefined,
+            keyword: keyword || undefined,
             categoryId: selectedCategoryId || undefined,
           });
           if (cancelled) return;
@@ -166,7 +161,7 @@ export default function ProductListPage() {
     return () => {
       cancelled = true;
     };
-  }, [sort, debouncedKeyword, selectedCategoryId]);
+  }, [sort, keyword, selectedCategoryId]);
 
   const { categories } = useCategories();
 
@@ -215,7 +210,6 @@ export default function ProductListPage() {
   }, [currentPage, totalPages]);
 
   const handleReset = () => {
-    setKeyword("");
     setStatusFilter("전체");
     setSort("latest");
     setSelectedCategoryId(null);
@@ -316,13 +310,6 @@ export default function ProductListPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="상품명 검색"
-                  className="h-8 border border-gray-300 px-3 text-sm outline-none focus:border-blue-500"
-                />
-
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
