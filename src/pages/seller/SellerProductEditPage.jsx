@@ -3,7 +3,9 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import Button from "../../components/common/Button";
 import Modal from "../../components/common/Modal";
+import ConfirmActionButton from "../../components/auction/ConfirmActionButton";
 import {
+  convertToGeneralProductApi,
   deleteProductImageApi,
   getCategoriesApi,
   getChildCategoriesApi,
@@ -71,6 +73,8 @@ export default function SellerProductEditPage() {
   const fileInputRef = useRef(null);
 
   const [productStatus, setProductStatus] = useState(null);
+  const [isAuction, setIsAuction] = useState(false);
+  const [generalPrice, setGeneralPrice] = useState("");
   // 서버에서 받은 기존 이미지
   const [serverImages, setServerImages] = useState([]);
   // 새로 추가된 이미지 (수정 완료 시 일괄 업로드)
@@ -106,6 +110,7 @@ export default function SellerProductEditPage() {
         ]);
         if (cancelled) return;
         setProductStatus(product.status);
+        setIsAuction(product.type === "AUCTION");
         setServerImages(product.images ?? []);
         const isDefaultDesc = product.description === "상품 설명이 아직 등록되지 않았습니다.";
         setForm({
@@ -339,6 +344,15 @@ export default function SellerProductEditPage() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleConvertToGeneral = async () => {
+    const price = Number(generalPrice);
+    if (!Number.isInteger(price) || price < MIN_PRICE) {
+      throw new Error(`판매가는 ${MIN_PRICE.toLocaleString()}원 이상의 정수로 입력해 주세요.`);
+    }
+    await convertToGeneralProductApi(productId, price);
+    navigate("/seller/products");
   };
 
   if (pageLoading) {
@@ -655,44 +669,72 @@ export default function SellerProductEditPage() {
                 </div>
               </FieldRow>
 
-              <FieldRow label="재고 수량" required error={errors.stockQuantity}>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, stockQuantity: Math.max(MIN_STOCK, Number(prev.stockQuantity) - 1) }))
-                    }
-                    disabled={isBusy || Number(form.stockQuantity) <= MIN_STOCK}
-                    className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded border border-field bg-white text-lg font-bold text-muted transition hover:border-ink hover:bg-photo hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    −
-                  </button>
-                  <input
-                    id="stock"
-                    type="number"
-                    value={form.stockQuantity}
-                    onChange={handleChange("stockQuantity")}
-                    min={MIN_STOCK}
-                    disabled={isBusy}
-                    className={[
-                      "h-11 w-24 rounded border border-field bg-white text-center text-sm font-bold text-ink outline-none transition focus:border-ink focus:ring-2 focus:ring-line disabled:bg-photo",
-                      errors.stockQuantity && "border-alert focus:border-alert focus:ring-red-100",
-                    ].filter(Boolean).join(" ")}
-                  />
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, stockQuantity: Number(prev.stockQuantity) + 1 }))
-                    }
-                    disabled={isBusy}
-                    className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded border border-field bg-white text-lg font-bold text-muted transition hover:border-ink hover:bg-photo hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    +
-                  </button>
-                  <span className="text-sm text-muted">개</span>
-                </div>
-              </FieldRow>
+              {isAuction ? (
+                <FieldRow label="재고 수량" helpText="경매 상품의 재고는 바꿀 수 없습니다.">
+                  <p className="pt-2 text-sm font-semibold text-gray-700">{form.stockQuantity}개</p>
+                </FieldRow>
+              ) : (
+                <FieldRow label="재고 수량" required error={errors.stockQuantity}>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({ ...prev, stockQuantity: Math.max(MIN_STOCK, Number(prev.stockQuantity) - 1) }))
+                      }
+                      disabled={isBusy || Number(form.stockQuantity) <= MIN_STOCK}
+                      className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded border border-field bg-white text-lg font-bold text-muted transition hover:border-ink hover:bg-photo hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      −
+                    </button>
+                    <input
+                      id="stock"
+                      type="number"
+                      value={form.stockQuantity}
+                      onChange={handleChange("stockQuantity")}
+                      min={MIN_STOCK}
+                      disabled={isBusy}
+                      className={[
+                        "h-11 w-24 rounded border border-field bg-white text-center text-sm font-bold text-ink outline-none transition focus:border-ink focus:ring-2 focus:ring-line disabled:bg-photo",
+                        errors.stockQuantity && "border-alert focus:border-alert focus:ring-red-100",
+                      ].filter(Boolean).join(" ")}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({ ...prev, stockQuantity: Number(prev.stockQuantity) + 1 }))
+                      }
+                      disabled={isBusy}
+                      className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded border border-field bg-white text-lg font-bold text-muted transition hover:border-ink hover:bg-photo hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      +
+                    </button>
+                    <span className="text-sm text-muted">개</span>
+                  </div>
+                </FieldRow>
+              )}
             </SectionCard>
+
+            {isAuction && (
+              <SectionCard number="5" title="일반 상품으로 전환">
+                <FieldRow label="새 판매가" helpText="유찰된 경매 상품만 바꿀 수 있습니다. 최소 1,000원 이상">
+                  <input
+                    id="generalPrice"
+                    type="number"
+                    value={generalPrice}
+                    onChange={(e) => setGeneralPrice(e.target.value)}
+                    min={MIN_PRICE}
+                    disabled={isBusy}
+                    className={INPUT_CLASS}
+                  />
+                  <ConfirmActionButton
+                    label="일반 상품으로 전환"
+                    warning="다시 경매 상품으로 되돌릴 수 없고, 저장하지 않은 수정 내용은 사라집니다. 전환할까요?"
+                    confirmLabel="전환"
+                    onConfirm={handleConvertToGeneral}
+                  />
+                </FieldRow>
+              </SectionCard>
+            )}
           </div>
 
           {/* 하단 고정 액션 바 */}

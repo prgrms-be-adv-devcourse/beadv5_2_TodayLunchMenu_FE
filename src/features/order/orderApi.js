@@ -42,6 +42,7 @@ function toUiOrderItem(item) {
     thumbnailKey: item?.thumbnailKey ?? "",
     totalPrice: Number(unitPrice) * Number(quantity),
     deliveryId: item?.deliveryId ?? null,
+    returnRejectReason: item?.returnRejectReason ?? null,
   };
 }
 
@@ -57,6 +58,7 @@ function toUiOrderDetail(order) {
   return {
     orderId: order?.orderId,
     orderType: order?.orderType ?? "NORMAL",
+    auctionDepositAmount: order?.auctionDepositAmount ?? null,
     totalPrice: order?.totalPrice ?? totalFromItems,
     createdAt: order?.createdAt ?? null,
     address: order?.address ?? "",
@@ -133,7 +135,7 @@ async function getOrderDetailApi(orderId) {
   return toUiOrderDetail(payload);
 }
 
-async function cancelOrderApi(orderId, { items, requesterType = "BUYER" }) {
+async function cancelOrderApi(orderId, { items, requesterType = "BUYER", auctionDepositForfeitAcknowledged = false }) {
   const response = await apiClient(`/api/orders/${orderId}/cancel`, {
     method: "POST",
     body: {
@@ -145,6 +147,7 @@ async function cancelOrderApi(orderId, { items, requesterType = "BUYER" }) {
           }))
         : [],
       requesterType,
+      ...(auctionDepositForfeitAcknowledged && { auctionDepositForfeitAcknowledged: true }),
     },
   });
 

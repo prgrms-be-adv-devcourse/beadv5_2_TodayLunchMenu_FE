@@ -2,7 +2,9 @@ import { useCountdown } from "../../features/auction/useCountdown";
 import { pad2 } from "../../features/auction/format";
 
 export default function CountdownPill({ endsAt, status }) {
-  const { h, m, s, total, ended } = useCountdown(endsAt);
+  const { h, m, s, total, ended: timeOver } = useCountdown(endsAt);
+  const isCanceled = status === "CANCELED";
+  const ended = timeOver || isCanceled;
   const urgent = !ended && total < 60 * 60 * 1000;
 
   const isWaiting = status === "WAITING";
@@ -17,8 +19,10 @@ export default function CountdownPill({ endsAt, status }) {
 
   const label = isWaiting
     ? "시작 전"
-    : ended
-      ? "종료"
+    : isCanceled
+      ? "취소"
+      : ended
+        ? "종료"
       : `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
 
   return (

@@ -14,6 +14,7 @@ const STATUS_LABEL = {
   PENDING_PAYMENT: "결제 대기",
   COMPLETED: "낙찰 완료",
   FAILED: "유찰",
+  CANCELED: "취소",
 };
 
 function statusLabel(status) {
