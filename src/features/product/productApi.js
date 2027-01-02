@@ -208,6 +208,14 @@ async function updateProductApi(productId, { title, description, price, stockQua
   return toUiProduct(response.data);
 }
 
+async function convertToGeneralProductApi(productId, price) {
+  const response = await apiClient(`/api/products/${productId}/convert-to-general`, {
+    method: "PATCH",
+    body: { price },
+  });
+  return toUiProduct(response.data);
+}
+
 async function createProductApi({
   title,
   description,
@@ -337,6 +345,7 @@ async function reindexProductsEsApi() {
 export {
   createProductApi,
   updateProductApi,
+  convertToGeneralProductApi,
   uploadProductImageApi,
   deleteProductImageApi,
   setImageThumbnailApi,
