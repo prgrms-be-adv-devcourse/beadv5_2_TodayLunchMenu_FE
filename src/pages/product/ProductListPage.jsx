@@ -136,7 +136,7 @@ export default function ProductListPage() {
   }, [categories]);
 
   const filteredProducts = useMemo(() => {
-    let result = products.filter((p) => p.type !== "AUCTION");
+    let result = products;
     if (statusFilter === "판매중") {
       result = result.filter((p) => p.status !== "SOLD_OUT" && p.stockCount > 0);
     }

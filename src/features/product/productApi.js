@@ -88,7 +88,7 @@ const toUiCategory = (category) => ({
 
 async function getProductsApi(params = {}) {
   const cleanParams = Object.fromEntries(
-    Object.entries(params).filter(([, v]) => v != null && v !== "")
+    Object.entries({ type: "GENERAL", ...params }).filter(([, v]) => v != null && v !== "")
   );
   const response = await apiClient("/api/products", {
     params: cleanParams,
@@ -110,7 +110,7 @@ async function getProductsApi(params = {}) {
 }
 
 async function getPopularProductsApi(params = {}) {
-  const { sort: _sort, ...safeParams } = params;
+  const { sort: _sort, ...safeParams } = { type: "GENERAL", ...params };
   const response = await apiClient("/api/products/popular", {
     params: safeParams,
   });
