@@ -2,7 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import AiBidRecommendation from "../../components/auction/AiBidRecommendation";
+import AuctionWinnerPanel from "../../components/auction/AuctionWinnerPanel";
 import BigCountdown from "../../components/auction/BigCountdown";
+import ConfirmActionButton from "../../components/auction/ConfirmActionButton";
+import { cancelAuctionApi, giveUpAuctionApi } from "../../features/auction/auctionApi";
 import { recommendAuctionBidPriceApi } from "../../features/auction/auctionAiApi";
 import { useAuth } from "../../features/auth/useAuth";
 import { formatKRW, statusLabel } from "../../features/auction/format";
@@ -17,7 +20,17 @@ import {
 import { useAuctionSocket } from "../../features/auction/useAuctionSocket";
 import { useCountdown } from "../../features/auction/useCountdown";
 
-const SHOW_BID_STATUSES = new Set(["ACTIVE", "OUTBID", "WINNING", "PAYMENT_COMPLETED"]);
+const SHOW_BID_STATUSES = new Set(["ACTIVE", "OUTBID", "WINNING", "PAYMENT_COMPLETED", "INHERITED", "FORFEITED", "LAPSED"]);
+const WINNER_STATUSES = new Set(["ACTIVE", "INHERITED"]);
+const RESULT_MESSAGES = {
+  ONGOING: "경매 결과를 확인하고 있어요.",
+  PENDING_PAYMENT: "낙찰자의 결제를 기다리고 있어요.",
+  COMPLETED: "낙찰자의 결제가 완료된 경매입니다.",
+  FAILED: "유찰된 경매입니다.",
+  CANCELED: "판매자가 취소한 경매입니다.",
+};
+const CANCEL_DEADLINE_MS = 60 * 60 * 1000;
+const BID_STATUS_NOTES = { INHERITED: "낙찰 승계", FORFEITED: "미결제·포기", LAPSED: "구매 안 함" };
 
 function useAnimatedNumber(value) {
   const [display, setDisplay] = useState(value);
@@ -92,6 +105,11 @@ function BidRow({ bid, isTop, isYou, bidderName }) {
             최고가
           </span>
         )}
+        {BID_STATUS_NOTES[bid.status] && (
+          <span className="ml-2 text-xs font-semibold text-amber-600">
+            {BID_STATUS_NOTES[bid.status]}
+          </span>
+        )}
       </span>
 
       <span className="w-20 text-right text-xs text-gray-400">
@@ -111,6 +129,13 @@ function BidRow({ bid, isTop, isYou, bidderName }) {
 }
 
 function StatusBadge({ status, ended }) {
+  if (status === "CANCELED") {
+    return (
+      <span className="border border-gray-300 bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">
+        취소
+      </span>
+    );
+  }
   if (ended || ["COMPLETED", "PENDING_PAYMENT", "FAILED"].includes(status)) {
     return (
       <span className="border border-gray-300 bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-600">
@@ -137,7 +162,7 @@ export default function AuctionDetailPage() {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const { auction, setAuction, loading, error, reload } = useAuction(auctionId);
-  const { bids, prependBid } = useAuctionBids(auctionId, { size: 30 });
+  const { bids, prependBid, reload: reloadBids } = useAuctionBids(auctionId, { size: 30 });
   const { ended } = useCountdown(auction?.endsAt);
 
   const myId = user?.memberId;
@@ -216,6 +241,15 @@ export default function AuctionDetailPage() {
     const timer = setInterval(reload, interval);
     return () => clearInterval(timer);
   }, [auction?.status, auction?.startedAt, reload]);
+
+  const awaitingResult =
+    auction?.status === "PENDING_PAYMENT" || (ended && auction?.status === "ONGOING");
+
+  useEffect(() => {
+    if (!awaitingResult) return undefined;
+    const timer = setInterval(() => { reload(); reloadBids(); }, 5_000);
+    return () => clearInterval(timer);
+  }, [awaitingResult, reload, reloadBids]);
 
   useEffect(() => {
     if (!auction) return;
@@ -361,6 +395,16 @@ export default function AuctionDetailPage() {
     }
   };
 
+  const handleGiveUp = async () => {
+    await giveUpAuctionApi(auctionId);
+    await Promise.all([reload(), reloadBids()]);
+  };
+
+  const handleCancelAuction = async () => {
+    await cancelAuctionApi(auctionId);
+    await reload();
+  };
+
   const place = async () => {
     if (!isAuthenticated) { navigate("/login"); return; }
     if (ended) return;
@@ -421,7 +465,13 @@ export default function AuctionDetailPage() {
 
   const isSeller = myId && auction.sellerId && myId === auction.sellerId;
   const isWaiting = auction.status === "WAITING";
-  const topBid = bids[0];
+  const isCanceled = auction.status === "CANCELED";
+  const canCancel = isSeller && isWaiting && Date.now() <= auction.startedAt - CANCEL_DEADLINE_MS;
+  const topBid = validBids[0];
+  const winningBid =
+    auction.status === "PENDING_PAYMENT" || auction.status === "COMPLETED"
+      ? validBids.find((bid) => WINNER_STATUSES.has(bid.status))
+      : null;
   const isHighestBidder =
     !ended &&
     auction.hasBid &&
@@ -582,10 +632,10 @@ export default function AuctionDetailPage() {
           {/* Current Price & Countdown */}
           <div className="border border-gray-200 bg-white px-5 py-4">
             <p className="text-xs text-gray-500">
-              {ended ? "낙찰가" : "현재 입찰가"}
+              {winningBid ? "낙찰가" : ended ? "최종 입찰가" : "현재 입찰가"}
             </p>
             <p className="mt-1 tabular-nums text-3xl font-bold text-gray-900">
-              {formatKRW(animatedPrice)}
+              {formatKRW(winningBid ? winningBid.amount : animatedPrice)}
               <span className="ml-1 text-lg font-medium text-gray-600">원</span>
             </p>
             <p className="mt-1 text-xs text-gray-400">
@@ -594,7 +644,7 @@ export default function AuctionDetailPage() {
                 : "첫 입찰을 기다리고 있습니다"}
             </p>
 
-            {!ended && (
+            {!ended && !isCanceled && (
               <div className="mt-4 border-t border-gray-100 pt-4 text-center">
                 <p className="mb-2 text-xs text-gray-500">남은 시간</p>
                 <BigCountdown endsAt={auction.endsAt} />
@@ -618,7 +668,7 @@ export default function AuctionDetailPage() {
           )}
 
           {/* Highest Bidder Notice */}
-          {!ended && !isSeller && !isWaiting && isHighestBidder && (
+          {!ended && !isSeller && !isWaiting && !isCanceled && isHighestBidder && (
             <div className="border border-green-200 bg-green-50 px-5 py-4">
               <p className="text-sm font-bold text-green-800">
                 현재 최고 입찰자입니다
@@ -631,7 +681,7 @@ export default function AuctionDetailPage() {
           )}
 
           {/* Bid Panel */}
-          {!ended && !isSeller && !isWaiting && !isHighestBidder && (
+          {!ended && !isSeller && !isWaiting && !isCanceled && !isHighestBidder && (
             <div className="border border-gray-200 bg-white px-5 py-4">
               {/* Quick Bids */}
               <p className="mb-2 text-xs font-semibold text-gray-600">빠른 입찰</p>
@@ -733,7 +783,7 @@ export default function AuctionDetailPage() {
               </button>
 
               <p className="mt-2 text-center text-xs text-gray-400">
-                낙찰 후 48시간 안에 결제해 주세요.
+                낙찰 후 24시간 안에 결제하지 않으면 보증금은 환불되지 않습니다.
               </p>
             </div>
           )}
@@ -742,38 +792,36 @@ export default function AuctionDetailPage() {
           {isSeller && (
             <div className="border border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-500">
               본인이 등록한 경매에는 입찰할 수 없어요.
+              {isWaiting && (
+                <p className="mt-1 text-xs">경매는 시작 1시간 전까지만 취소할 수 있습니다.</p>
+              )}
+              {canCancel && (
+                <ConfirmActionButton
+                  label="경매 취소"
+                  warning="경매를 취소하면 되돌릴 수 없습니다."
+                  confirmLabel="취소하기"
+                  onConfirm={handleCancelAuction}
+                />
+              )}
             </div>
           )}
 
-          {/* Payment Required */}
-          {ended &&
-            auction.status === "PENDING_PAYMENT" &&
+          {auction.status === "PENDING_PAYMENT" &&
             myId &&
-            topBid?.bidderId === myId && (
-              <div className="border border-amber-300 bg-amber-50 px-5 py-4">
-                <p className="text-sm font-bold text-amber-800">
-                  낙찰을 축하합니다!
-                </p>
-                <p className="mt-1 text-sm text-amber-700">
-                  <span className="font-bold tabular-nums">
-                    {formatKRW(currentPrice)}원
-                  </span>
-                  에 낙찰되었어요. 48시간 안에 결제를 완료해 주세요.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleAuctionCheckout}
-                  className="mt-4 h-11 w-full bg-amber-500 text-sm font-bold text-white transition hover:bg-amber-600"
-                >
-                  주문하기
-                </button>
-              </div>
+            winningBid &&
+            String(winningBid.bidderId) === String(myId) && (
+              <AuctionWinnerPanel
+                key={winningBid.id}
+                bid={winningBid}
+                paymentDueAt={auction.paymentDueAt}
+                onCheckout={handleAuctionCheckout}
+                onGiveUp={handleGiveUp}
+              />
             )}
 
-          {/* Ended (not payment pending) */}
-          {ended && auction.status !== "PENDING_PAYMENT" && (
+          {(ended || isCanceled) && RESULT_MESSAGES[auction.status] && (
             <div className="border border-gray-200 bg-gray-50 px-5 py-4 text-sm text-gray-500">
-              경매가 종료됐어요. 낙찰자에게 안내가 발송됩니다.
+              {RESULT_MESSAGES[auction.status]}
             </div>
           )}
         </aside>

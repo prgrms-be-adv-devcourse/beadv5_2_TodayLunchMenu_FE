@@ -6,13 +6,15 @@ import { useCountdown } from "../../features/auction/useCountdown";
 const S3_BASE_URL = import.meta.env.VITE_S3_BASE_URL || "https://todaylunchmenu.s3.ap-northeast-2.amazonaws.com";
 
 export default function AuctionCard({ auction }) {
-  const { ended } = useCountdown(auction.endsAt);
+  const { ended: timeOver } = useCountdown(auction.endsAt);
+  const isCanceled = auction.status === "CANCELED";
+  const ended = timeOver || isCanceled;
   const title = auction.productTitle || "경매 상품";
   const imageSrc = auction.thumbnailKey ? `${S3_BASE_URL}/${auction.thumbnailKey}` : "/default-product.svg";
 
   const isWaiting = auction.status === "WAITING";
 
-  const statusLabel = isWaiting ? "시작 전" : ended ? "종료" : "진행 중";
+  const statusLabel = isWaiting ? "시작 전" : isCanceled ? "취소" : ended ? "종료" : "진행 중";
   const statusClass = isWaiting
     ? "bg-blue-50 text-blue-600"
     : ended

@@ -36,6 +36,7 @@ const toUiAuction = (auction) => {
     startedAt: toTimestamp(auction.startedAt),
     scheduledCloseAt: toTimestamp(auction.scheduledCloseAt),
     endsAt: toTimestamp(auction.endedAt) || toTimestamp(auction.scheduledCloseAt),
+    paymentDueAt: toTimestamp(auction.paymentDueAt),
     createdAt: toTimestamp(auction.createdAt),
   };
 };
@@ -46,6 +47,7 @@ const toUiBid = (bid) => ({
   bidderId: bid.bidderId,
   bidderName: bid.bidderName || bid.nickname || null,
   amount: toNumber(bid.bidPrice, 0),
+  paymentAmount: toNumber(bid.paymentAmount, 0),
   status: bid.status,
   createdAt: toTimestamp(bid.createdAt),
 });
@@ -92,6 +94,14 @@ async function placeBidApi(auctionId, { bidPrice }) {
   return toUiBid(unwrap(response.data));
 }
 
+async function giveUpAuctionApi(auctionId) {
+  await apiClient(`/api/auctions/${auctionId}/give-up`, { method: "POST" });
+}
+
+async function cancelAuctionApi(auctionId) {
+  await apiClient(`/api/auctions/${auctionId}/cancel`, { method: "POST" });
+}
+
 async function createAuctionApi({ productId, productTitle, thumbnailKey, startPrice, bidUnit, startedAt, durationMinutes }) {
   const response = await apiClient("/api/auctions", {
     method: "POST",
@@ -101,9 +111,11 @@ async function createAuctionApi({ productId, productTitle, thumbnailKey, startPr
 }
 
 export {
+  cancelAuctionApi,
   createAuctionApi,
   getAuctionApi,
   getAuctionBidsApi,
   getAuctionsApi,
+  giveUpAuctionApi,
   placeBidApi,
 };

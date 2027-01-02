@@ -4,7 +4,7 @@ import { Menu } from "lucide-react";
 import AuctionCard from "../../components/auction/AuctionCard";
 import { useAuctions } from "../../features/auction/useAuctions";
 
-const ENDED_STATUSES = ["COMPLETED", "PENDING_PAYMENT", "FAILED"];
+const ENDED_STATUSES = ["COMPLETED", "PENDING_PAYMENT", "FAILED", "CANCELED"];
 
 const FILTERS = [
   { key: "ALL", label: "전체 경매" },
@@ -54,7 +54,7 @@ export default function AuctionListPage() {
       result = auctions.filter((a) => !ENDED_STATUSES.includes(a.status));
     } else if (filterKey === "ENDING_SOON") {
       result = auctions.filter((a) => {
-        if (!a.endsAt) return false;
+        if (!a.endsAt || ENDED_STATUSES.includes(a.status)) return false;
         const remaining = a.endsAt - now;
         return remaining > 0 && remaining < 10 * 60 * 1000;
       });
