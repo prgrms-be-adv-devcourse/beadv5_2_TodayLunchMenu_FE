@@ -9,6 +9,7 @@ export default function ConfirmModal({
   confirmText = "확인",
   cancelText = "취소",
   confirmVariant = "primary",
+  confirmDisabled = false,
   onConfirm,
   children,
 }) {
@@ -23,7 +24,7 @@ export default function ConfirmModal({
           <Button type="button" variant="secondary" onClick={onClose}>
             {cancelText}
           </Button>
-          <Button type="button" variant={confirmVariant} onClick={onConfirm}>
+          <Button type="button" variant={confirmVariant} disabled={confirmDisabled} onClick={onConfirm}>
             {confirmText}
           </Button>
         </>

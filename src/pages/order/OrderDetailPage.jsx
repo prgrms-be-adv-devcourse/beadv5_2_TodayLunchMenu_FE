@@ -332,6 +332,13 @@ export default function OrderDetailPage() {
                       </div>
                     </div>
 
+                    {item.returnRejectReason && (
+                      <div className="mt-3 border-t border-gray-100 pt-3 text-sm">
+                        <p className="font-bold text-red-600">반품이 거절되었습니다</p>
+                        <p className="mt-1 whitespace-pre-wrap break-words text-gray-600">{item.returnRejectReason}</p>
+                      </div>
+                    )}
+
                     {(showTracking || showConfirm) && (
                       <div className="mt-3 flex gap-2 border-t border-gray-100 pt-3">
                         {showTracking && (
