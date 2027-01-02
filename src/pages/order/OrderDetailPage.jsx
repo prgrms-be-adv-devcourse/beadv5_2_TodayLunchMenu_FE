@@ -12,6 +12,7 @@ import PageContainer from "../../components/common/PageContainer";
 import Button from "../../components/common/Button";
 import ConfirmModal from "../../components/common/ConfirmModal";
 import Modal from "../../components/common/Modal";
+import { useRequireAuth } from "../../features/auth/useRequireRole";
 
 function formatPaymentMethod(method) {
   switch (method) {
@@ -74,6 +75,7 @@ function getItemStatusMeta(status, orderStatus) {
     case "SHIPPING":          return { label: "배송 중",     className: "bg-blue-100 text-blue-700" };
     case "DELIVERED":         return { label: "배송 완료",   className: "bg-indigo-100 text-indigo-700" };
     case "COMPLETED":         return { label: "구매 확정",   className: "bg-emerald-100 text-emerald-700" };
+    case "CANCEL_PROCESSING": return { label: "취소 처리 중", className: "bg-orange-100 text-orange-700" };
     case "CANCELED":          return { label: "취소됨",      className: "bg-red-100 text-red-600" };
     case "RETURN_REQUESTED":  return { label: "반품 진행 중", className: "bg-amber-100 text-amber-700" };
     default:                  return { label: status ?? "알 수 없음", className: "bg-gray-100 text-gray-700" };
@@ -91,6 +93,7 @@ function Divider() {
 
 export default function OrderDetailPage() {
   const navigate = useNavigate();
+  useRequireAuth();
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
   const [payment, setPayment] = useState(null);
@@ -139,7 +142,7 @@ export default function OrderDetailPage() {
         if (!mounted) return;
 
         if (loadError instanceof ApiError && loadError.status === 401) {
-          navigate("/login");
+          navigate("/login", { replace: true });
           return;
         }
         if (loadError instanceof ApiError && loadError.status === 404) {
@@ -232,7 +235,15 @@ export default function OrderDetailPage() {
 
   if (!normalizedOrder) return null;
 
-  const orderStatusMeta = getOrderStatusMeta(normalizedOrder.status);
+  const baseOrderStatusMeta = getOrderStatusMeta(normalizedOrder.status);
+  // 반품 진행중 우선 노출 (단, 이미 종결된 CANCELED/COMPLETED 주문은 제외)
+  const upperStatus = normalizedOrder.status?.toUpperCase();
+  const orderStatusMeta =
+    normalizedOrder.hasOngoingReturn &&
+    upperStatus !== "CANCELED" &&
+    upperStatus !== "COMPLETED"
+      ? { label: "반품 진행중", className: "bg-amber-100 text-amber-700" }
+      : baseOrderStatusMeta;
   const productTotal = normalizedOrder.items.reduce(
     (sum, item) => sum + Number(item.totalPrice ?? 0),
     0

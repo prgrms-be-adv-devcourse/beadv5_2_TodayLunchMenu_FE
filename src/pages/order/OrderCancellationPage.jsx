@@ -8,6 +8,7 @@ import PageContainer from "../../components/common/PageContainer";
 import { cancelOrderApi, getOrderDetailApi } from "../../features/order/orderApi";
 import { describeRefund } from "../../features/order/refundNotice";
 import { pushToast } from "../../features/notification/notificationToastStore";
+import { useRequireAuth } from "../../features/auth/useRequireRole";
 
 const REASON_OPTIONS = [
   { value: "CHANGE_OF_MIND", label: "단순 변심", liability: "BUYER" },
@@ -38,6 +39,9 @@ function getItemActionability(status) {
   if (upper === "COMPLETED") {
     return { type: "NONE", label: "구매 확정", canSelect: false };
   }
+  if (upper === "CANCEL_PROCESSING") {
+    return { type: "NONE", label: "취소 처리 중", canSelect: false };
+  }
   if (upper === "CANCELED") {
     return { type: "NONE", label: "이미 취소됨", canSelect: false };
   }
@@ -54,6 +58,7 @@ function getThumbnailSrc(thumbnailKey) {
 
 export default function OrderCancellationPage() {
   const navigate = useNavigate();
+  useRequireAuth();
   const { orderId } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -78,7 +83,7 @@ export default function OrderCancellationPage() {
       } catch (err) {
         if (!mounted) return;
         if (err instanceof ApiError && err.status === 401) {
-          navigate("/login");
+          navigate("/login", { replace: true });
           return;
         }
         setLoadError(err instanceof ApiError ? err.message : "주문 정보를 불러오는 중 오류가 발생했습니다.");
@@ -222,15 +227,24 @@ export default function OrderCancellationPage() {
       const canceledCount = result?.canceledItemCount ?? 0;
       const returnCount = result?.returnRequestedItemCount ?? 0;
       const refunded = result?.refundedAmount ?? 0;
+      const isRefundProcessing = result?.refundStatus === "PROCESSING";
+      const isRefundFailed = result?.refundStatus === "FAILED";
       const parts = [];
       if (canceledCount > 0) parts.push(`${canceledCount}건 취소`);
       if (returnCount > 0) parts.push(`${returnCount}건 반품 신청`);
-      const title = parts.length > 0 ? `${parts.join(", ")} 완료` : "신청이 완료되었습니다";
-      const message = canceledCount > 0 && Number(refunded) > 0
-        ? `환불 예정 금액 ${formatPrice(refunded)}원`
-        : returnCount > 0
-          ? "반품 수령 후 환불이 진행됩니다."
-          : "";
+      const title = parts.length > 0
+        ? `${parts.join(", ")} ${isRefundProcessing ? "접수" : "완료"}`
+        : "신청이 완료되었습니다";
+      let message = "";
+      if (isRefundProcessing) {
+        message = "환불을 처리하고 있습니다. 완료되면 주문이 취소됩니다.";
+      } else if (isRefundFailed) {
+        message = "환불에 실패해 일부 상품은 취소되지 않았습니다.";
+      } else if (canceledCount > 0 && Number(refunded) > 0) {
+        message = `환불 예정 금액 ${formatPrice(refunded)}원`;
+      } else if (returnCount > 0) {
+        message = "반품 수령 후 환불이 진행됩니다.";
+      }
 
       pushToast({
         title,
@@ -373,21 +387,11 @@ export default function OrderCancellationPage() {
                                 </p>
                               );
                             }
-                            if (selected.liability === "SELLER") {
-                              return (
-                                <p className="mt-4 text-xs leading-5 text-indigo-600">
-                                  판매자 확인 후 환불이 진행되며, 반품 배송비는 판매자가 부담합니다.
-                                </p>
-                              );
-                            }
-                            if (selected.liability === "BUYER") {
-                              return (
-                                <p className="mt-4 text-xs leading-5 text-amber-600">
-                                  반품 배송비는 구매자가 부담합니다.
-                                </p>
-                              );
-                            }
-                            return null;
+                            return (
+                              <p className="mt-4 text-xs leading-5 text-indigo-600">
+                                판매자가 상품을 확인한 뒤 전액 환불됩니다. 반품 배송비는 없습니다.
+                              </p>
+                            );
                           })()}
                           {reasonState.reason && action.type === "RETURN" && refund.returnNotice && (
                             <p className="mt-2 text-xs leading-5 text-gray-600">{refund.returnNotice}</p>

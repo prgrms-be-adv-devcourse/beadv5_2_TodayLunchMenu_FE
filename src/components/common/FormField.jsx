@@ -15,12 +15,12 @@ export default function FormField({
         <label
           htmlFor={htmlFor}
           className={cn(
-            "ml-1 text-xs font-bold uppercase tracking-wider",
-            error ? "text-red-600" : "text-gray-600"
+            "block text-[15px] font-semibold",
+            error ? "text-alert" : "text-ink"
           )}
         >
           {label}
-          {required && <span className="ml-1 text-red-500">*</span>}
+          {required && <span className="ml-1 text-alert">*</span>}
         </label>
       )}
 
@@ -28,7 +28,7 @@ export default function FormField({
 
       {error ? <FieldError message={error} /> : null}
       {!error && helpText ? (
-        <p className="mt-1 px-1 text-sm text-gray-500">{helpText}</p>
+        <p className="mt-1 text-sm text-muted">{helpText}</p>
       ) : null}
     </div>
   );

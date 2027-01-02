@@ -3,16 +3,15 @@ import ToastViewport from "../common/ToastViewport";
 import { useNotificationSse } from "../../features/notification/useNotificationSse";
 import AppHeader from "./AppHeader";
 
-export default function Layout() {
+export default function Layout({ header = <AppHeader />, children = <Outlet /> }) {
   useNotificationSse();
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
-      <AppHeader />
+    <div className="min-h-screen bg-white text-ink">
+      {header}
       <ToastViewport />
-
-      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-        <Outlet />
+      <main className="mx-auto w-full max-w-[1240px] px-4 pt-6 pb-24 md:px-6 md:pt-8">
+        {children}
       </main>
     </div>
   );

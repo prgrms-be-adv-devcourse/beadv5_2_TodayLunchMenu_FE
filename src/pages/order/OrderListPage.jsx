@@ -5,6 +5,7 @@ import PageContainer from "../../components/common/PageContainer";
 import PageHeader from "../../components/common/PageHeader";
 import Input from "../../components/common/Input";
 import { getOrdersApi } from "../../features/order/orderApi";
+import { useRequireAuth } from "../../features/auth/useRequireRole";
 
 const STATUS_OPTIONS = [
   { value: "ALL", label: "전체" },
@@ -76,6 +77,7 @@ const ORDER_TYPE_TABS = [
 
 export default function OrderListPage() {
   const navigate = useNavigate();
+  useRequireAuth();
   const [orderType, setOrderType] = useState("NORMAL");
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState("ALL");
@@ -101,7 +103,7 @@ export default function OrderListPage() {
         if (!mounted) return;
 
         if (loadError instanceof ApiError && loadError.status === 401) {
-          navigate("/login");
+          navigate("/login", { replace: true });
           return;
         }
 
@@ -123,11 +125,19 @@ export default function OrderListPage() {
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
       const matchesType = order.orderType === orderType;
+      // 반품 진행중(hasOngoingReturn)은 Order.status가 DELIVERED 그대로지만
+      // UX상 "취소/반품" 카테고리로 묶고, 다른 필터(SHIPPING/DELIVERED/CONFIRMED 등)에서는 제외
+      const isOngoingReturn =
+        order.hasOngoingReturn &&
+        order.status !== "CANCELED" &&
+        order.status !== "COMPLETED";
       const matchesStatus =
         status === "ALL" ? true :
-        status === "SHIPPING" ? ["SHIPPING", "PARTIAL_SHIPPING"].includes(order.status) :
-        status === "CANCELED" ? ["CANCELED", "PARTIAL_CANCELED"].includes(order.status) :
-        order.status === status;
+        status === "CANCELED"
+          ? ["CANCELED", "PARTIAL_CANCELED"].includes(order.status) || isOngoingReturn
+          : isOngoingReturn ? false :
+            status === "SHIPPING" ? ["SHIPPING", "PARTIAL_SHIPPING"].includes(order.status) :
+            order.status === status;
       const normalizedKeyword = keyword.trim().toLowerCase();
       const matchesKeyword = normalizedKeyword
         ? String(order.orderNumber || "").toLowerCase().includes(normalizedKeyword) ||
@@ -233,7 +243,14 @@ export default function OrderListPage() {
       ) : (
         <section className="space-y-4">
           {filteredOrders.map((order) => {
-            const statusMeta = getStatusMeta(order.status);
+            const baseStatusMeta = getStatusMeta(order.status);
+            // 반품 진행중 우선 노출 (단, 이미 종결된 CANCELED/COMPLETED 주문은 제외)
+            const statusMeta =
+              order.hasOngoingReturn &&
+              order.status !== "CANCELED" &&
+              order.status !== "COMPLETED"
+                ? { label: "반품 진행중", className: "bg-amber-100 text-amber-700" }
+                : baseStatusMeta;
             const thumbnailSrc = getThumbnailSrc(order.representativeThumbnailKey);
             const isPendingAuction = order.orderType === "AUCTION" && order.status === "CREATED";
 

@@ -35,24 +35,26 @@ export default function Modal({
       <button
         type="button"
         aria-label="모달 닫기"
-        className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/50"
         onClick={onClose}
       />
 
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className={cn(
-          "relative z-[101] w-full max-w-md overflow-hidden rounded-[28px]",
-          "border border-white/30 bg-white/85 shadow-2xl backdrop-blur-xl"
+          "relative z-[101] max-h-[calc(100vh-32px)] w-full max-w-md overflow-y-auto rounded-xs bg-white"
         )}
       >
         <div className="space-y-2 px-6 pt-6">
           {title ? (
-            <h2 className="text-2xl font-extrabold tracking-tight text-gray-900">
+            <h2 className="text-xl font-bold tracking-tight text-ink">
               {title}
             </h2>
           ) : null}
           {description ? (
-            <p className="text-sm leading-6 text-gray-600">{description}</p>
+            <p className="text-sm leading-6 text-muted">{description}</p>
           ) : null}
         </div>
 

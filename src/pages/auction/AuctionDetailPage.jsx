@@ -167,10 +167,7 @@ export default function AuctionDetailPage() {
 
   const myId = user?.memberId;
 
-  const validBids = useMemo(
-    () => bids.filter((bid) => SHOW_BID_STATUSES.has(bid.status)),
-    [bids],
-  );
+  const validBids = bids;
 
   const [productImages, setProductImages] = useState([]);
   const [productDescription, setProductDescription] = useState(null);
@@ -406,7 +403,7 @@ export default function AuctionDetailPage() {
   };
 
   const place = async () => {
-    if (!isAuthenticated) { navigate("/login"); return; }
+    if (!isAuthenticated) { navigate("/login", { replace: true }); return; }
     if (ended) return;
 
     const amount = Number(bidInput);
@@ -434,7 +431,7 @@ export default function AuctionDetailPage() {
       setToast({ type: "success", message: "입찰 요청이 접수됐습니다. 처리 중..." });
       reload();
     } catch (nextError) {
-      if (nextError?.status === 401) { navigate("/login"); return; }
+      if (nextError?.status === 401) { navigate("/login", { replace: true }); return; }
       setBidError(nextError?.message || "입찰에 실패했습니다.");
     } finally {
       setSubmitting(false);
@@ -500,6 +497,10 @@ export default function AuctionDetailPage() {
             <img
               src={productImages[selectedImageIndex]?.url || "/default-product.svg"}
               alt={auction.productTitle || "경매 상품"}
+              onError={(e) => {
+                if (e.currentTarget.src.endsWith("/default-product.svg")) return;
+                e.currentTarget.src = "/default-product.svg";
+              }}
               className="h-full w-full object-cover"
             />
 
@@ -549,6 +550,10 @@ export default function AuctionDetailPage() {
                   <img
                     src={img.url || "/default-product.svg"}
                     alt={`이미지 ${idx + 1}`}
+                    onError={(e) => {
+                      if (e.currentTarget.src.endsWith("/default-product.svg")) return;
+                      e.currentTarget.src = "/default-product.svg";
+                    }}
                     className="h-full w-full object-cover"
                   />
                 </button>

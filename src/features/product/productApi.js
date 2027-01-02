@@ -216,6 +216,12 @@ async function convertToGeneralProductApi(productId, price) {
   return toUiProduct(response.data);
 }
 
+async function deleteProductApi(productId) {
+  await apiClient(`/api/products/${productId}`, {
+    method: "DELETE",
+  });
+}
+
 async function createProductApi({
   title,
   description,
@@ -282,11 +288,9 @@ async function deleteProductImageApi(productId, imageId) {
 }
 
 async function setImageThumbnailApi(productId, imageId) {
-  const response = await apiClient(`/api/products/${productId}/images/${imageId}`, {
+  await apiClient(`/api/products/${productId}/images/${imageId}/thumbnail`, {
     method: "PATCH",
-    body: { isThumbnail: true },
   });
-  return toUiImage(response.data);
 }
 
 async function createCategoryAdminApi({ name, description, sortOrder, parentId }) {
@@ -346,6 +350,7 @@ export {
   createProductApi,
   updateProductApi,
   convertToGeneralProductApi,
+  deleteProductApi,
   uploadProductImageApi,
   deleteProductImageApi,
   setImageThumbnailApi,

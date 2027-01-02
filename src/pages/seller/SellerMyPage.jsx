@@ -1,226 +1,196 @@
-import { useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { ApiError } from "../../api/client";
-import PageContainer from "../../components/common/PageContainer";
-import SellerNav from "../../components/seller/SellerNav";
-import { useAuth } from "../../features/auth/useAuth";
-import { getCurrentAccountVerificationApi } from "../../features/seller/accountVerificationApi";
-import { getPendingSellerIncomesApi, getSellerWalletSummaryApi } from "../../features/payment/sellerPaymentApi";
-import { getPartialSettlementAvailableItemsApi } from "../../features/settlement/settlementApi";
+import { useEffect, useState } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 
-function formatKRW(value) {
-	return `${new Intl.NumberFormat("ko-KR").format(Number(value) || 0)}원`;
+import Notice from "../../components/common/Notice";
+import DeliveryRow from "../../components/seller/delivery/DeliveryRow";
+import ShipDeliveryModal from "../../components/seller/delivery/ShipDeliveryModal";
+import RegisteredAccount from "../../components/seller/RegisteredAccount";
+import { pushToast } from "../../features/notification/notificationToastStore";
+import {
+  getPendingSellerIncomesApi,
+  getSellerWalletSummaryApi,
+} from "../../features/payment/sellerPaymentApi";
+import { getSellerDeliveriesApi } from "../../features/seller/sellerDeliveryApi";
+import { getSellerReturnRequestsApi } from "../../features/seller/sellerRefundApi";
+import { formatWon } from "../../utils/format";
+
+const VISIBLE_DELIVERIES = 5;
+
+function findPreparingDeliveries() {
+  return getSellerDeliveriesApi({ status: "PREPARING", size: VISIBLE_DELIVERIES });
 }
 
-function getErrorMessage(error, fallback) {
-	return error instanceof ApiError ? error.message : fallback;
+async function countPendingRefunds() {
+  try {
+    return (await getSellerReturnRequestsApi({ status: "RECEIVED" })).length;
+  } catch (error) {
+    // 반품 API는 내역이 없을 때 404를 준다.
+    if (error?.status === 404) return 0;
+    throw error;
+  }
 }
 
-function getVerificationText(status) {
-	switch (status) {
-		case "VERIFIED":
-			return "인증 완료";
-		case "FAILED":
-			return "인증 실패";
-		case "EXPIRED":
-			return "인증 만료";
-		case "CANCELLED":
-			return "인증 취소";
-		case "PENDING":
-			return "인증 진행 중";
-		default:
-			return "미인증";
-	}
+function Headline({ preparingCount, refundCount }) {
+  if (preparingCount > 0) {
+    return (
+      <>
+        송장 <span className="text-alert">{preparingCount}건</span>을
+        <br />
+        입력해 주세요
+      </>
+    );
+  }
+  if (refundCount > 0) {
+    return (
+      <>
+        환불 <span className="text-alert">{refundCount}건</span>을
+        <br />
+        확인해 주세요
+      </>
+    );
+  }
+  return (
+    <>
+      지금 처리할
+      <br />
+      일이 없습니다
+    </>
+  );
+}
+
+function StatusRow({ label, value, to }) {
+  return (
+    <div className="flex justify-between border-b border-line py-3.5">
+      <dt>
+        <Link to={to} className="hover:underline hover:underline-offset-4">
+          {label}
+        </Link>
+      </dt>
+      <dd className="font-bold tabular-nums">{value}</dd>
+    </div>
+  );
 }
 
 export default function SellerMyPage() {
-	const navigate = useNavigate();
-	const { user, loading: authLoading } = useAuth();
-	const isSeller = user?.role === "SELLER";
+  const { refreshDeliveryCounts } = useOutletContext();
+  const [loading, setLoading] = useState(true);
+  const [hasError, setHasError] = useState(false);
+  const [deliveryPage, setDeliveryPage] = useState(null);
+  const [refundCount, setRefundCount] = useState(null);
+  const [pendingAmount, setPendingAmount] = useState(null);
+  const [walletBalance, setWalletBalance] = useState(null);
+  const [shippingTarget, setShippingTarget] = useState(null);
 
-	const [loading, setLoading] = useState(true);
-	const [error, setError] = useState("");
-	const [wallet, setWallet] = useState(null);
-	const [pendingIncomes, setPendingIncomes] = useState([]);
-	const [partialItems, setPartialItems] = useState([]);
-	const [verification, setVerification] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
 
-	useEffect(() => {
-		if (!isSeller) {
-			return;
-		}
+    Promise.allSettled([
+      findPreparingDeliveries(),
+      countPendingRefunds(),
+      getPendingSellerIncomesApi({ page: 0, size: 100 }),
+      getSellerWalletSummaryApi(),
+    ]).then((results) => {
+      if (cancelled) return;
+      const [deliveries, refunds, incomes, wallet] = results;
+      if (deliveries.status === "fulfilled") setDeliveryPage(deliveries.value);
+      if (refunds.status === "fulfilled") setRefundCount(refunds.value);
+      if (incomes.status === "fulfilled") {
+        setPendingAmount(incomes.value.items.reduce((sum, item) => sum + item.amount, 0));
+      }
+      if (wallet.status === "fulfilled") setWalletBalance(wallet.value.balance);
+      setHasError(results.some((result) => result.status === "rejected"));
+      setLoading(false);
+    });
 
-		let cancelled = false;
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-		async function loadHubData() {
-			setLoading(true);
-			setError("");
+  const handleShipped = async () => {
+    setShippingTarget(null);
+    pushToast({ title: "송장을 등록했습니다", tone: "success", timeoutMs: 3000 });
+    void refreshDeliveryCounts();
+    try {
+      setDeliveryPage(await findPreparingDeliveries());
+    } catch {
+      setHasError(true);
+    }
+  };
 
-			const [walletResult, pendingResult, partialResult, verificationResult] =
-				await Promise.allSettled([
-					getSellerWalletSummaryApi(),
-					getPendingSellerIncomesApi({ page: 0, size: 30 }),
-					getPartialSettlementAvailableItemsApi(),
-					getCurrentAccountVerificationApi(),
-				]);
+  if (loading) {
+    return <p className="py-24 text-center text-muted">불러오는 중입니다</p>;
+  }
 
-			if (!cancelled) {
-				if (walletResult.status === "fulfilled") {
-					setWallet(walletResult.value);
-				}
+  return (
+    <>
+      <h1 className="mt-1 mb-7 text-[30px] font-extrabold leading-tight tracking-[-0.04em] md:mt-3 md:mb-9 md:text-[42px]">
+        {deliveryPage ? (
+          <Headline preparingCount={deliveryPage.totalElements} refundCount={refundCount ?? 0} />
+        ) : (
+          "판매자 홈"
+        )}
+      </h1>
 
-				if (pendingResult.status === "fulfilled") {
-					setPendingIncomes(pendingResult.value.items ?? []);
-				}
+      {hasError ? (
+        <Notice tone="error" className="mb-8">
+          일부 정보를 불러오지 못했습니다. 새로고침해 주세요.
+        </Notice>
+      ) : null}
 
-				if (partialResult.status === "fulfilled") {
-					setPartialItems(partialResult.value ?? []);
-				}
+      <div className="grid gap-10 md:grid-cols-[minmax(0,1fr)_380px] md:gap-14">
+        <section className="min-w-0">
+          <div className="flex items-baseline justify-between border-b border-ink pb-2.5">
+            <h2 className="text-lg font-bold">송장을 입력할 주문</h2>
+            <Link to="/seller/delivery" className="text-sm font-semibold underline underline-offset-4">
+              배송 전체 보기
+            </Link>
+          </div>
+          {deliveryPage?.content.length > 0 ? (
+            <ul>
+              {deliveryPage.content.map((delivery) => (
+                <DeliveryRow key={delivery.deliveryId} delivery={delivery} onShip={setShippingTarget} />
+              ))}
+            </ul>
+          ) : (
+            <p className="border-b border-line py-14 text-center text-muted">
+              {deliveryPage ? "송장을 입력할 주문이 없습니다." : "주문을 불러오지 못했습니다."}
+            </p>
+          )}
+        </section>
 
-				if (verificationResult.status === "fulfilled") {
-					setVerification(verificationResult.value);
-				}
+        <div className="space-y-9">
+          <section>
+            <h2 className="border-b border-ink pb-2.5 text-lg font-bold">현황</h2>
+            <dl>
+              <StatusRow
+                label="처리할 환불"
+                value={refundCount === null ? "-" : `${refundCount}건`}
+                to="/seller/refunds"
+              />
+              <StatusRow
+                label="정산 대기 금액"
+                value={pendingAmount === null ? "-" : formatWon(pendingAmount)}
+                to="/seller/settlements"
+              />
+              <StatusRow
+                label="지갑 잔액"
+                value={walletBalance === null ? "-" : formatWon(walletBalance)}
+                to="/withdrawals"
+              />
+            </dl>
+          </section>
+          <RegisteredAccount />
+        </div>
+      </div>
 
-				const failedReasons = [
-					walletResult,
-					pendingResult,
-					partialResult,
-					verificationResult,
-				]
-					.filter((result) => result.status === "rejected")
-					.map((result) => getErrorMessage(result.reason, "일부 데이터를 불러오지 못했습니다."));
-
-				if (failedReasons.length > 0) {
-					setError(failedReasons[0]);
-				}
-
-				setLoading(false);
-			}
-		}
-
-		loadHubData();
-
-		return () => {
-			cancelled = true;
-		};
-	}, [isSeller]);
-
-	const pendingIncomeTotal = useMemo(
-		() => pendingIncomes.reduce((sum, item) => sum + (item.amount || 0), 0),
-		[pendingIncomes]
-	);
-
-	if (authLoading) {
-		return (
-			<PageContainer>
-				<p className="py-16 text-center text-sm text-gray-400">권한을 확인하는 중...</p>
-			</PageContainer>
-		);
-	}
-
-	if (!isSeller) {
-		return <Navigate to="/seller/register" replace />;
-	}
-
-	return (
-		<>
-			<SellerNav currentPage="home" />
-			<PageContainer>
-				<section className="mb-6">
-					<p className="text-[10px] font-bold uppercase tracking-widest text-blue-600">Seller Dashboard</p>
-					<h1 className="mt-1 text-2xl font-bold text-gray-900">판매자 대시보드</h1>
-					<p className="mt-2 text-sm text-gray-500">
-						주문, 상품, 정산, 환불 업무를 한 화면에서 빠르게 확인하고 이동할 수 있습니다.
-					</p>
-				</section>
-
-				{error && (
-					<div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-700">
-						{error}
-					</div>
-				)}
-
-				<section className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-					<article className="border border-gray-200 bg-white p-4">
-						<p className="text-xs font-semibold text-gray-500">사용 가능 잔액</p>
-						<p className="mt-2 text-lg font-bold text-blue-700">
-							{loading ? "-" : formatKRW(wallet?.availableBalance ?? wallet?.balance ?? 0)}
-						</p>
-					</article>
-					<article className="border border-gray-200 bg-white p-4">
-						<p className="text-xs font-semibold text-gray-500">정산 대기 주문 건수</p>
-						<p className="mt-2 text-lg font-bold text-gray-900">
-							{loading ? "-" : `${pendingIncomes.length}건`}
-						</p>
-					</article>
-					<article className="border border-gray-200 bg-white p-4">
-						<p className="text-xs font-semibold text-gray-500">부분 정산 가능</p>
-						<p className="mt-2 text-lg font-bold text-gray-900">
-							{loading ? "-" : `${partialItems.length}건`}
-						</p>
-					</article>
-					<article className="border border-gray-200 bg-white p-4">
-						<p className="text-xs font-semibold text-gray-500">계좌 인증 상태</p>
-						<p className="mt-2 text-lg font-bold text-gray-900">
-							{loading ? "-" : getVerificationText(verification?.status)}
-						</p>
-					</article>
-				</section>
-
-				<section className="mb-6 border border-gray-200 bg-white p-5">
-					<h2 className="text-sm font-bold text-gray-900">정산 스냅샷</h2>
-					<div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
-						<div className="bg-blue-50 px-4 py-3">
-							<p className="text-xs font-semibold text-gray-500">정산 대기 금액 합계</p>
-							<p className="mt-1 text-base font-bold text-blue-700">{formatKRW(pendingIncomeTotal)}</p>
-						</div>
-						<div className="rounded-xl bg-blue-50 px-4 py-3">
-							<p className="text-xs font-semibold text-gray-500">부분 정산 예상 건수</p>
-							<p className="mt-1 text-base font-bold text-blue-700">{loading ? "-" : `${partialItems.length}건`}</p>
-						</div>
-					</div>
-				</section>
-
-				<section className="grid grid-cols-1 gap-3 md:grid-cols-2">
-					{[
-						{
-							title: "정산 대기 주문",
-							description: "정산 전에 확인할 주문을 빠르게 점검",
-							to: "/seller/orders",
-						},
-						{
-							title: "상품 관리",
-							description: "판매 상품 조회/수정/등록으로 이동",
-							to: "/seller/products",
-						},
-						{
-							title: "정산 관리",
-							description: "정산 대기 내역 확인 및 부분 정산 실행",
-							to: "/seller/settlements",
-						},
-						{
-							title: "환불 관리",
-							description: "환불 대기 목록과 환불 확인 처리",
-							to: "/seller/refunds",
-						},
-						{
-							title: "계좌 인증",
-							description: "판매 정산용 계좌 인증 상태 확인 및 진행",
-							to: "/seller/account-verification",
-						},
-					].map((item) => (
-						<button
-							key={item.title}
-							type="button"
-							onClick={() => navigate(item.to)}
-							className="border border-gray-200 bg-white px-5 py-4 text-left transition hover:border-blue-300 hover:shadow-sm"
-						>
-							<p className="text-base font-bold text-gray-900">{item.title}</p>
-							<p className="mt-1 text-sm text-gray-500">{item.description}</p>
-						</button>
-					))}
-				</section>
-			</PageContainer>
-		</>
-	);
+      {shippingTarget ? (
+        <ShipDeliveryModal
+          delivery={shippingTarget}
+          onClose={() => setShippingTarget(null)}
+          onShipped={handleShipped}
+        />
+      ) : null}
+    </>
+  );
 }

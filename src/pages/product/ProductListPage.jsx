@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Menu } from "lucide-react";
 import ProductCard from "../../components/product/ProductCard";
 import { useCart } from "../../features/cart/useCart";
 import { useCartToast } from "../../features/cart/useCartToast";
-import { useCategories, useProducts } from "../../features/product/useProducts";
+import { useCategories } from "../../features/product/useProducts";
+import { getProductsApi } from "../../features/product/productApi";
 
 const STATUS_OPTIONS = ["전체", "판매중"];
 const SORT_OPTIONS = [
@@ -92,35 +93,76 @@ function CategoryTree({ tree, selectedId, onSelect }) {
 
 export default function ProductListPage() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const initialCategoryId = new URLSearchParams(location.search).get("categoryId");
-
-  const [keyword, setKeyword] = useState("");
-  const [debouncedKeyword, setDebouncedKeyword] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedCategoryId = searchParams.get("categoryId");
+  const keyword = searchParams.get("keyword") ?? "";
   const [statusFilter, setStatusFilter] = useState("전체");
   const [sort, setSort] = useState("latest");
-  const [selectedCategoryId, setSelectedCategoryId] = useState(initialCategoryId);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [currentPage, setCurrentPage] = useState(0);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedKeyword(keyword.trim()), 400);
-    return () => clearTimeout(timer);
-  }, [keyword]);
+  const setSelectedCategoryId = (categoryId) =>
+    setSearchParams(categoryId ? { categoryId } : {});
 
   useEffect(() => {
+    // 필터/검색 변경 시 첫 페이지로 리셋 — 의도된 cascading 1회
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentPage(0);
-  }, [debouncedKeyword, selectedCategoryId, sort, statusFilter]);
+  }, [keyword, selectedCategoryId, sort, statusFilter]);
 
   const { addToCart } = useCart({ autoLoad: false });
   const { toast, showToast } = useCartToast();
-  const { products, pageInfo, loading, fetching, error } = useProducts({
-    page: currentPage,
-    size: PAGE_SIZE,
-    sort: SORT_MAP[sort],
-    keyword: debouncedKeyword || undefined,
-    categoryId: selectedCategoryId || undefined,
-  });
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadAll() {
+      try {
+        setFetching(true);
+        setError(null);
+
+        const FETCH_SIZE = 100;
+        const items = [];
+        let pageNum = 0;
+        let totalPages = 1;
+
+        do {
+          const data = await getProductsApi({
+            page: pageNum,
+            size: FETCH_SIZE,
+            sort: SORT_MAP[sort],
+            keyword: keyword || undefined,
+            categoryId: selectedCategoryId || undefined,
+          });
+          if (cancelled) return;
+          items.push(...data.items);
+          totalPages = Math.max(1, data.pageInfo.totalPages || 1);
+          pageNum += 1;
+        } while (pageNum < totalPages && !cancelled);
+
+        if (cancelled) return;
+        setProducts(items);
+        setLoading(false);
+      } catch (nextError) {
+        if (cancelled) return;
+        setError(nextError);
+        setLoading(false);
+      } finally {
+        if (!cancelled) setFetching(false);
+      }
+    }
+
+    loadAll();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sort, keyword, selectedCategoryId]);
+
   const { categories } = useCategories();
 
   const categoryTree = useMemo(() => {
@@ -157,10 +199,17 @@ export default function ProductListPage() {
     return path;
   }, [categories, selectedCategoryId]);
 
-  const totalPages = pageInfo.totalPages;
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages - 1);
+  const pagedProducts = filteredProducts.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
+
+  useEffect(() => {
+    if (currentPage > totalPages - 1) {
+      setCurrentPage(Math.max(0, totalPages - 1));
+    }
+  }, [currentPage, totalPages]);
 
   const handleReset = () => {
-    setKeyword("");
     setStatusFilter("전체");
     setSort("latest");
     setSelectedCategoryId(null);
@@ -172,7 +221,7 @@ export default function ProductListPage() {
       await addToCart({ productId: product.id, quantity: 1 });
       showToast("장바구니에 담았습니다.");
     } catch (nextError) {
-      if (nextError?.status === 401) { navigate("/login"); return; }
+      if (nextError?.status === 401) { navigate("/login", { replace: true }); return; }
       showToast(nextError?.message || "장바구니에 담지 못했습니다.", true);
     }
   };
@@ -255,19 +304,12 @@ export default function ProductListPage() {
                 </div>
 
                 <span className="text-xs text-gray-400">
-                  {pageInfo.totalElements}개
-                  {totalPages > 1 && ` · ${currentPage + 1}/${totalPages}페이지`}
+                  {filteredProducts.length}개
+                  {totalPages > 1 && ` · ${safePage + 1}/${totalPages}페이지`}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="상품명 검색"
-                  className="h-8 border border-gray-300 px-3 text-sm outline-none focus:border-blue-500"
-                />
-
                 <select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
@@ -328,7 +370,7 @@ export default function ProductListPage() {
               ) : (
                 <>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                    {filteredProducts.map((product) => (
+                    {pagedProducts.map((product) => (
                       <ProductCard
                         key={product.id}
                         product={product}
@@ -341,18 +383,18 @@ export default function ProductListPage() {
                     <div className="mt-6 flex items-center justify-center gap-2">
                       <button
                         type="button"
-                        disabled={currentPage === 0}
+                        disabled={safePage === 0}
                         onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
                         className="border border-gray-300 px-4 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         이전
                       </button>
                       <span className="text-sm text-gray-500">
-                        {currentPage + 1} / {totalPages}
+                        {safePage + 1} / {totalPages}
                       </span>
                       <button
                         type="button"
-                        disabled={currentPage >= totalPages - 1}
+                        disabled={safePage >= totalPages - 1}
                         onClick={() => setCurrentPage((p) => Math.min(totalPages - 1, p + 1))}
                         className="border border-gray-300 px-4 py-1.5 text-sm text-gray-600 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                       >

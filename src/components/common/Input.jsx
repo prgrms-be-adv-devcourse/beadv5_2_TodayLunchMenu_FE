@@ -3,7 +3,7 @@ import { cn } from "../../utils/cn";
 
 const Input = forwardRef(function Input(
   { className, error = false, disabled = false, ...props },
-  ref
+  ref,
 ) {
   return (
     <input
@@ -11,13 +11,11 @@ const Input = forwardRef(function Input(
       disabled={disabled}
       aria-invalid={error}
       className={cn(
-        "w-full h-14 rounded-xl px-4 outline-none transition",
-        "bg-purple-100/70 text-gray-900 placeholder:text-gray-500/60",
-        "focus:ring-2 focus:ring-violet-300",
-        error &&
-          "bg-red-50 text-red-950 placeholder:text-red-300 focus:ring-red-300",
-        disabled && "cursor-not-allowed opacity-50",
-        className
+        "h-12 w-full rounded-xs border border-field bg-white px-3 text-base text-ink transition-colors",
+        "placeholder:text-muted focus:border-ink focus:outline-1 focus:-outline-offset-1 focus:outline-ink",
+        error && "border-alert focus:border-alert focus:outline-alert",
+        disabled && "cursor-not-allowed bg-photo text-muted",
+        className,
       )}
       {...props}
     />

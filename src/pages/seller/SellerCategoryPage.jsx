@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
 
 import { ApiError } from '../../api/client';
 import PageContainer from '../../components/common/PageContainer';
 import { useAuth } from '../../features/auth/useAuth';
+import { useRequireRole } from '../../features/auth/useRequireRole';
 import {
   createCategorySellerApi,
   deleteCategoryApi,
@@ -27,9 +27,9 @@ function CategoryTreeNode({ node, depth = 0 }) {
   return (
     <>
       <div className="flex items-center gap-2 py-1.5" style={{ paddingLeft: `${8 + indent}px` }}>
-        {depth > 0 && <span className="text-gray-300 select-none text-xs">└</span>}
-        <span className="text-sm text-gray-600">{node.name}</span>
-        <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-400">
+        {depth > 0 && <span className="text-gray-300 select-none text-sm">└</span>}
+        <span className="text-sm text-muted">{node.name}</span>
+        <span className="rounded-full bg-photo px-1.5 py-0.5 text-sm text-muted">
           depth {node.depth}
         </span>
       </div>
@@ -73,6 +73,7 @@ const emptyForm = { name: '', description: '', sortOrder: '0', parentId: '' };
 export default function SellerCategoryPage() {
   const { user, loading: authLoading } = useAuth();
   const isSeller = user?.role === 'SELLER';
+  const { hasAccess } = useRequireRole('SELLER');
 
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -188,12 +189,12 @@ export default function SellerCategoryPage() {
   if (authLoading) {
     return (
       <PageContainer>
-        <p className="py-16 text-center text-sm text-gray-400">권한을 확인하는 중...</p>
+        <p className="py-16 text-center text-sm text-muted">권한을 확인하는 중...</p>
       </PageContainer>
     );
   }
 
-  if (!isSeller) return <Navigate to="/seller/register" replace />;
+  if (!hasAccess) return null;
 
   const myCategories = categories.filter((c) => c.sellerId === user?.id);
   const tree = buildTree(categories);
@@ -202,24 +203,24 @@ export default function SellerCategoryPage() {
   return (
     <PageContainer>
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-gray-900">카테고리 관리</h1>
-        <p className="mt-1 text-sm text-gray-500">하위 카테고리를 추가하고 관리합니다.</p>
+        <h1 className="text-2xl font-bold text-ink">카테고리 관리</h1>
+        <p className="mt-1 text-sm text-muted">하위 카테고리를 추가하고 관리합니다.</p>
       </div>
 
       {errorMessage && (
-        <div className="mb-6 border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mb-6 border border-alert bg-photo px-4 py-3 text-sm text-alert">
           {errorMessage}
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* 전체 카테고리 트리 (참조용) */}
-        <div className="border border-gray-100 bg-gray-50 p-6">
-          <h2 className="mb-4 text-sm font-bold text-gray-500 uppercase tracking-wider">전체 카테고리 (참조)</h2>
+        <div className="border border-line bg-photo p-6">
+          <h2 className="mb-4 text-sm font-bold text-muted tracking-wider">전체 카테고리 (참조)</h2>
           {loading ? (
-            <p className="py-8 text-center text-sm text-gray-400">불러오는 중...</p>
+            <p className="py-8 text-center text-sm text-muted">불러오는 중...</p>
           ) : tree.length === 0 ? (
-            <p className="py-8 text-center text-sm text-gray-400">등록된 카테고리가 없습니다.</p>
+            <p className="py-8 text-center text-sm text-muted">등록된 카테고리가 없습니다.</p>
           ) : (
             <div className="space-y-0.5">
               {tree.map((node) => (
@@ -232,62 +233,62 @@ export default function SellerCategoryPage() {
         {/* 내 카테고리 */}
         <div>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wider">내 카테고리</h2>
+            <h2 className="text-sm font-bold text-muted tracking-wider">내 카테고리</h2>
             <button
               type="button"
               onClick={openCreate}
-              className="bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700"
+              className="bg-ink px-4 py-2 text-sm font-semibold text-white transition hover:bg-ink"
             >
               + 하위 카테고리 추가
             </button>
           </div>
 
           {loading ? (
-            <p className="py-8 text-center text-sm text-gray-400">불러오는 중...</p>
+            <p className="py-8 text-center text-sm text-muted">불러오는 중...</p>
           ) : myCategories.length === 0 ? (
-            <div className="border-2 border-dashed border-gray-200 p-10 text-center">
-              <p className="text-sm text-gray-400">등록한 카테고리가 없습니다.</p>
-              <p className="mt-1 text-xs text-gray-300">상위 카테고리를 선택해 하위 카테고리를 추가해 보세요.</p>
+            <div className="border-2 border-dashed border-line p-10 text-center">
+              <p className="text-sm text-muted">등록한 카테고리가 없습니다.</p>
+              <p className="mt-1 text-sm text-gray-300">상위 카테고리를 선택해 하위 카테고리를 추가해 보세요.</p>
             </div>
           ) : (
             <div className="space-y-3">
               {myCategories.map((cat) => (
                 <div
                   key={cat.id}
-                  className="border border-gray-100 bg-white p-4 shadow-sm"
+                  className="border border-line bg-white p-4 "
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-gray-800">{cat.name}</span>
-                        <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-600">
+                        <span className="font-semibold text-ink">{cat.name}</span>
+                        <span className="rounded-full bg-photo px-2 py-0.5 text-sm font-bold text-ink">
                           depth {cat.depth}
                         </span>
                       </div>
                       {cat.parentId && (
-                        <p className="mt-0.5 text-xs text-gray-400">
+                        <p className="mt-0.5 text-sm text-muted">
                           상위: {getCategoryPath(categories, cat.parentId)}
                         </p>
                       )}
                       {cat.description && (
-                        <p className="mt-1 text-xs text-gray-500 truncate">{cat.description}</p>
+                        <p className="mt-1 text-sm text-muted truncate">{cat.description}</p>
                       )}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       {deleteConfirm === cat.id ? (
                         <>
-                          <span className="text-xs text-red-500 font-medium">삭제하시겠습니까?</span>
+                          <span className="text-sm text-alert font-medium">삭제하시겠습니까?</span>
                           <button
                             type="button"
                             onClick={() => handleDelete(cat.id)}
-                            className="rounded-lg bg-red-500 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-red-600"
+                            className="rounded-xs bg-red-500 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-red-600"
                           >
                             확인
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteConfirm(null)}
-                            className="rounded-lg bg-gray-100 px-3 py-1.5 text-xs font-bold text-gray-600 transition hover:bg-gray-200"
+                            className="rounded-xs bg-photo px-3 py-1.5 text-sm font-bold text-muted transition hover:bg-gray-200"
                           >
                             취소
                           </button>
@@ -297,14 +298,14 @@ export default function SellerCategoryPage() {
                           <button
                             type="button"
                             onClick={() => openEdit(cat)}
-                            className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-600 transition hover:bg-gray-50"
+                            className="rounded-xs border border-line bg-white px-3 py-1.5 text-sm font-medium text-muted transition hover:bg-photo"
                           >
                             편집
                           </button>
                           <button
                             type="button"
                             onClick={() => setDeleteConfirm(cat.id)}
-                            className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-500 ring-1 ring-red-100 transition hover:bg-red-100"
+                            className="rounded-xs bg-photo px-3 py-1.5 text-sm font-medium text-alert ring-1 ring-red-100 transition hover:bg-red-100"
                           >
                             삭제
                           </button>
@@ -320,21 +321,21 @@ export default function SellerCategoryPage() {
       </div>
 
       {modal.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="w-full max-w-md bg-white p-8 shadow-2xl">
-            <h2 className="mb-6 text-xl font-bold text-gray-900">
+            <h2 className="mb-6 text-xl font-bold text-ink">
               {modal.mode === 'create' ? '하위 카테고리 추가' : '카테고리 편집'}
             </h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               {modal.mode === 'create' && (
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-gray-500">
-                    상위 카테고리 <span className="text-red-500">*</span>
+                  <label className="mb-1.5 block text-sm font-semibold text-muted">
+                    상위 카테고리 <span className="text-alert">*</span>
                   </label>
                   <select
                     value={form.parentId}
                     onChange={(e) => { setForm((p) => ({ ...p, parentId: e.target.value })); setFormErrors((p) => ({ ...p, parentId: '' })); }}
-                    className="h-11 w-full rounded border border-gray-200 px-4 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-gray-200"
+                    className="h-11 w-full rounded border border-line px-4 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-line"
                   >
                     <option value="">상위 카테고리를 선택하세요</option>
                     {selectableParents.map((cat) => (
@@ -343,49 +344,49 @@ export default function SellerCategoryPage() {
                       </option>
                     ))}
                   </select>
-                  {formErrors.parentId && <p className="mt-1 text-xs text-red-500">{formErrors.parentId}</p>}
+                  {formErrors.parentId && <p className="mt-1 text-sm text-alert">{formErrors.parentId}</p>}
                 </div>
               )}
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-500">
-                  카테고리명 <span className="text-red-500">*</span>
+                <label className="mb-1.5 block text-sm font-semibold text-muted">
+                  카테고리명 <span className="text-alert">*</span>
                 </label>
                 <input
                   value={form.name}
                   onChange={(e) => { setForm((p) => ({ ...p, name: e.target.value })); setFormErrors((p) => ({ ...p, name: '' })); }}
                   placeholder="카테고리명을 입력하세요"
                   maxLength={50}
-                  className="h-11 w-full rounded border border-gray-200 px-4 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-gray-200"
+                  className="h-11 w-full rounded border border-line px-4 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-line"
                 />
-                {formErrors.name && <p className="mt-1 text-xs text-red-500">{formErrors.name}</p>}
+                {formErrors.name && <p className="mt-1 text-sm text-alert">{formErrors.name}</p>}
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-500">설명</label>
+                <label className="mb-1.5 block text-sm font-semibold text-muted">설명</label>
                 <textarea
                   value={form.description}
                   onChange={(e) => { setForm((p) => ({ ...p, description: e.target.value })); setFormErrors((p) => ({ ...p, description: '' })); }}
                   placeholder="카테고리 설명 (선택)"
                   maxLength={500}
                   rows={3}
-                  className="w-full rounded border border-gray-200 px-4 py-3 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-gray-200 resize-none"
+                  className="w-full rounded border border-line px-4 py-3 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-line resize-none"
                 />
-                {formErrors.description && <p className="mt-1 text-xs text-red-500">{formErrors.description}</p>}
+                {formErrors.description && <p className="mt-1 text-sm text-alert">{formErrors.description}</p>}
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold text-gray-500">정렬 순서</label>
+                <label className="mb-1.5 block text-sm font-semibold text-muted">정렬 순서</label>
                 <input
                   type="number"
                   value={form.sortOrder}
                   onChange={(e) => setForm((p) => ({ ...p, sortOrder: e.target.value }))}
-                  className="h-11 w-full rounded border border-gray-200 px-4 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-gray-200"
+                  className="h-11 w-full rounded border border-line px-4 text-sm outline-none focus:border-ink focus:ring-2 focus:ring-line"
                 />
               </div>
 
               {submitError && (
-                <p className="bg-red-50 px-4 py-2.5 text-sm text-red-600">{submitError}</p>
+                <p className="bg-photo px-4 py-2.5 text-sm text-alert">{submitError}</p>
               )}
 
               <div className="flex gap-3 pt-2">
@@ -393,14 +394,14 @@ export default function SellerCategoryPage() {
                   type="button"
                   onClick={closeModal}
                   disabled={isSubmitting}
-                  className="flex-1 border border-gray-200 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+                  className="flex-1 border border-line py-3 text-sm font-semibold text-muted transition hover:bg-photo disabled:opacity-50"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="flex-1 bg-blue-600 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+                  className="flex-1 bg-ink py-3 text-sm font-semibold text-white transition hover:bg-ink disabled:opacity-50"
                 >
                   {isSubmitting ? '저장 중...' : '저장'}
                 </button>

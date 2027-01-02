@@ -2,6 +2,15 @@ import { apiClient } from "../../api/client";
 
 const unwrapResponse = (response) => response?.data?.data ?? null;
 
+async function createAccountVerificationApi({ bankName, accountNumber }) {
+  const response = await apiClient("/api/members/me/account-verifications", {
+    method: "POST",
+    body: { bankName, accountNumber },
+  });
+
+  return unwrapResponse(response);
+}
+
 async function getCurrentAccountVerificationApi() {
   const response = await apiClient("/api/members/me/account-verifications/current", {
     method: "GET",
@@ -47,6 +56,7 @@ async function cancelAccountVerificationApi(sessionId) {
 export {
   cancelAccountVerificationApi,
   confirmAccountVerificationApi,
+  createAccountVerificationApi,
   getCurrentAccountVerificationApi,
   resendAccountVerificationApi,
 };
